@@ -3,12 +3,15 @@ mod install;
 mod process;
 
 use std::env;
+use std::net::Ipv6Addr;
+use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
-use std::process::{Command, ExitCode};
+use std::process::{Command, ExitCode, Stdio};
 use std::time::Duration;
 
 use anyhow::{Context, Result, ensure};
 use clap::{Args, Parser, Subcommand};
+use windows::Win32::System::Threading::DETACHED_PROCESS;
 
 const PROXY: &str = "http://127.0.0.1:7897";
 const BYPASS: &str = "localhost,127.0.0.1,::1";
@@ -100,6 +103,23 @@ impl Settings {
             ("NO_PROXY", &self.no_proxy),
         ]
     }
+
+    fn proxy_bypass_list(&self) -> Option<String> {
+        let rules: Vec<String> = self
+            .no_proxy
+            .split([',', ';'])
+            .map(str::trim)
+            .filter(|rule| !rule.is_empty())
+            .map(|rule| {
+                if rule.parse::<Ipv6Addr>().is_ok() {
+                    format!("[{rule}]")
+                } else {
+                    rule.to_string()
+                }
+            })
+            .collect();
+        (!rules.is_empty()).then(|| rules.join(";"))
+    }
 }
 
 fn launch(options: Launch) -> Result<()> {
@@ -109,10 +129,18 @@ fn launch(options: Launch) -> Result<()> {
         .file_name()
         .context("invalid executable name")?
         .to_string_lossy();
-    let arg = format!("--proxy-server={}", settings.proxy);
+    let mut args = vec![format!("--proxy-server={}", settings.proxy)];
+    if let Some(bypass) = settings.proxy_bypass_list() {
+        args.push(format!("--proxy-bypass-list={bypass}"));
+    }
     let mut command = Command::new(&exe);
-    command.arg(&arg);
-    println!("Start: \"{}\" {arg}", exe.display());
+    command
+        .args(&args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .creation_flags(DETACHED_PROCESS.0);
+    println!("Start: \"{}\" {}", exe.display(), args.join(" "));
 
     let vars = settings.variables();
     if options.no_env {
@@ -189,7 +217,27 @@ mod tests {
                 ("NO_PROXY", "localhost,127.0.0.1,::1"),
             ]
         );
+        assert_eq!(
+            options.settings.proxy_bypass_list().as_deref(),
+            Some("localhost;127.0.0.1;[::1]")
+        );
         assert!(!options.no_env && !options.no_env_check);
+    }
+
+    #[test]
+    fn proxy_bypass_list_normalizes_separators_and_ipv6() {
+        let custom = Launch::parse_from([
+            "launch",
+            "--no-proxy",
+            " localhost, .internal ; ::1, [::1], 2001:db8::/32 , ",
+        ]);
+        assert_eq!(
+            custom.settings.proxy_bypass_list().as_deref(),
+            Some("localhost;.internal;[::1];[::1];2001:db8::/32")
+        );
+
+        let empty = Launch::parse_from(["launch", "--no-proxy", " , ; "]);
+        assert_eq!(empty.settings.proxy_bypass_list(), None);
     }
 
     #[test]

@@ -189,15 +189,14 @@ fn run_mock_inspector(port: u16) -> String {
         r#"[{{"id":"mock-target","type":"node","webSocketDebuggerUrl":"ws://127.0.0.1:{port}/mock-target"}}]"#
     );
     let response = format!(
-        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
         body.len()
     );
     http_stream.write_all(response.as_bytes()).unwrap();
     http_stream.flush().unwrap();
-    drop(http_stream);
-
-    // 2. Serve WebSocket upgrade + inspector protocol messages
+    // Electron keeps /json/list open even when the client asks for Connection: close.
     let (mut ws_stream, _) = listener.accept().unwrap();
+    drop(http_stream);
     ws_stream
         .set_read_timeout(Some(Duration::from_secs(5)))
         .unwrap();
@@ -244,7 +243,6 @@ Sec-WebSocket-Accept: {MOCK_WS_ACCEPT}\r\n\r\n"
         } else if msg.contains("\"Debugger.resume\"") {
             resumed = true;
             send_ws_server_text(&mut ws_stream, r#"{"id":4,"result":{}}"#);
-            break;
         }
     }
 

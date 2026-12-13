@@ -1,4 +1,4 @@
-use std::io::{self, Read, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, SocketAddrV4, TcpListener, TcpStream};
 use std::process::Child;
 use std::thread;
@@ -11,6 +11,7 @@ use crate::config::{FontConfig, strip_matching_quotes};
 const SANS_FALLBACK: &str = r#"system-ui, -apple-system, "Segoe UI", sans-serif"#;
 const MONO_FALLBACK: &str = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
 const MAX_WS_FRAME_BYTES: usize = 16 * 1024 * 1024;
+const MAX_HTTP_BYTES: usize = 1024 * 1024;
 const WS_KEY: &str = "dGhlIHNhbXBsZSBub25jZQ==";
 
 const GENERIC_FAMILIES: [&str; 15] = [
@@ -180,46 +181,71 @@ pub fn inject_via_inspector(
     font: &FontConfig,
     timeout: Duration,
 ) -> Result<()> {
-    inject_via_inspector_with_check(port, font, timeout, || {
+    let deadline = Instant::now() + timeout;
+    let mut check_alive = || {
         if let Some(status) = child.try_wait()? {
             bail!("Antigravity exited before font injection could complete ({status}).");
         }
         Ok(())
-    })
+    };
+    // Keep the debugger attached until rollback finishes: disconnecting while
+    // paused can let the application run before cleanup.
+    let mut connection = None;
+    let result = (|| {
+        let path = poll_inspector_ws_path(port, deadline, &mut check_alive)?;
+        let ws = connection.insert(WsClient::connect(port, &path, deadline)?);
+        inject_and_resume(ws, font, deadline, &mut check_alive)
+    })();
+    if let Err(error) = result {
+        // Dropping a detached Child does not release --inspect-brk.
+        if let Err(cleanup) = child.kill().and_then(|()| child.wait()) {
+            return Err(error.context(format!(
+                "failed to clean up Antigravity (PID {}): {cleanup}",
+                child.id()
+            )));
+        }
+        return Err(error);
+    }
+    if let Some(ws) = connection {
+        ws.close();
+    }
+    Ok(())
 }
 
-fn inject_via_inspector_with_check(
-    port: u16,
+fn inject_and_resume(
+    ws: &mut WsClient,
     font: &FontConfig,
-    timeout: Duration,
-    mut check_alive: impl FnMut() -> Result<()>,
+    deadline: Instant,
+    check_alive: &mut impl FnMut() -> Result<()>,
 ) -> Result<()> {
-    let deadline = Instant::now() + timeout;
-    let ws_path = poll_inspector_ws_path(port, deadline, &mut check_alive)?;
-    let mut ws = WsClient::connect(port, &ws_path, deadline)?;
-
     ws.send_text(r#"{"id":1,"method":"Debugger.enable","params":{}}"#)?;
     ws.send_text(r#"{"id":2,"method":"Runtime.runIfWaitingForDebugger","params":{}}"#)?;
 
-    let call_frame_id = wait_for_paused(&mut ws, deadline, &mut check_alive)?;
+    let call_frame_id = wait_for_paused(ws, deadline, check_alive)?;
     let payload = build_inspector_payload(font);
-
-    let eval_result = evaluate_payload(
-        &mut ws,
+    evaluate_payload(
+        ws,
         call_frame_id.as_deref(),
         &payload,
         deadline,
-        &mut check_alive,
+        check_alive,
+    )?;
+
+    ws.send_text(r#"{"id":4,"method":"Debugger.resume","params":{}}"#)?;
+    let reply = wait_for_response_id(ws, 4, deadline, check_alive)
+        .context("failed to confirm Debugger.resume")?;
+    if let Some(err) = reply.get("error") {
+        let message = err
+            .get("message")
+            .and_then(JsonValue::as_str)
+            .unwrap_or("unknown error");
+        bail!("Debugger.resume failed: {message}");
+    }
+    ensure!(
+        reply.get("result").is_some(),
+        "missing Debugger.resume result"
     );
-
-    // Always resume Electron best-effort so it is never left frozen at --inspect-brk.
-    let _ = ws.send_text(r#"{"id":4,"method":"Debugger.resume","params":{}}"#);
-    let resume_deadline = Instant::now()
-        + Duration::from_secs(1).min(deadline.saturating_duration_since(Instant::now()));
-    let _ = wait_for_response_id(&mut ws, 4, resume_deadline, &mut || Ok(()));
-    ws.close();
-
-    eval_result
+    Ok(())
 }
 
 fn evaluate_payload(
@@ -333,30 +359,26 @@ fn poll_inspector_ws_path(
             Ok(path) => return Ok(path),
             Err(err) => {
                 last_err = Some(err);
-                thread::sleep(Duration::from_millis(50).min(remaining));
+                thread::sleep(
+                    Duration::from_millis(50)
+                        .min(deadline.saturating_duration_since(Instant::now())),
+                );
             }
         }
     }
 }
 
 fn fetch_inspector_ws_path(port: u16, timeout: Duration) -> Result<String> {
+    let deadline = Instant::now() + timeout;
     let addr = SocketAddrV4::new(Ipv4Addr::LOCALHOST, port);
     let mut stream = TcpStream::connect_timeout(&addr.into(), timeout)?;
-    stream.set_read_timeout(Some(timeout))?;
     stream.set_write_timeout(Some(timeout))?;
     let req =
         format!("GET /json/list HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n");
     stream.write_all(req.as_bytes())?;
     stream.flush()?;
 
-    let mut raw = Vec::new();
-    stream.read_to_end(&mut raw)?;
-    let (headers, body) = parse_http_response(&raw)?;
-    let status_line = headers.lines().next().unwrap_or_default();
-    ensure!(
-        status_line.contains(" 200 "),
-        "inspector /json/list returned {status_line:?}"
-    );
+    let body = read_http_body(InspectorResponse { stream, deadline })?;
     let body_str = std::str::from_utf8(&body).context("inspector /json/list body is not UTF-8")?;
     let parsed = JsonValue::parse(body_str).context("invalid JSON from /json/list")?;
     let targets = parsed
@@ -373,72 +395,106 @@ fn fetch_inspector_ws_path(port: u16, timeout: Duration) -> Result<String> {
     bail!("no target with webSocketDebuggerUrl in /json/list")
 }
 
-fn parse_http_response(raw: &[u8]) -> Result<(String, Vec<u8>)> {
-    let split = find_header_end(raw).context("incomplete HTTP response from inspector")?;
-    let headers = String::from_utf8_lossy(&raw[..split]).into_owned();
-    let rest = &raw[split + 4..];
+struct InspectorResponse {
+    stream: TcpStream,
+    deadline: Instant,
+}
+
+impl Read for InspectorResponse {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let remaining = self.deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        self.stream.set_read_timeout(Some(remaining))?;
+        self.stream.read(buf)
+    }
+}
+
+fn read_http_line(reader: &mut impl BufRead) -> Result<String> {
+    let mut line = String::new();
+    reader.read_line(&mut line)?;
+    ensure!(
+        line.ends_with("\r\n"),
+        "incomplete HTTP line from inspector"
+    );
+    line.truncate(line.len() - 2);
+    Ok(line)
+}
+
+fn read_http_body(input: impl Read) -> Result<Vec<u8>> {
+    // Node's inspector may keep the socket open even after Connection: close.
+    // Only a response without framing needs EOF to delimit its body.
+    let mut reader = BufReader::new(input).take(MAX_HTTP_BYTES as u64 + 1);
+    let status_line = read_http_line(&mut reader)?;
+    ensure!(
+        status_line.split_whitespace().nth(1) == Some("200"),
+        "inspector /json/list returned {status_line:?}"
+    );
 
     let mut is_chunked = false;
     let mut content_length: Option<usize> = None;
-    for line in headers.lines().skip(1) {
+    loop {
+        let line = read_http_line(&mut reader)?;
+        if line.is_empty() {
+            break;
+        }
         if let Some((name, value)) = line.split_once(':') {
             if name.trim().eq_ignore_ascii_case("transfer-encoding")
                 && value.to_ascii_lowercase().contains("chunked")
             {
                 is_chunked = true;
             } else if name.trim().eq_ignore_ascii_case("content-length") {
-                content_length = value.trim().parse().ok();
+                content_length = Some(
+                    value
+                        .trim()
+                        .parse()
+                        .context("invalid inspector Content-Length")?,
+                );
             }
         }
     }
 
-    let body = if is_chunked {
-        decode_chunked(rest)?
+    let mut body = Vec::new();
+    if is_chunked {
+        loop {
+            let line = read_http_line(&mut reader)?;
+            let size = usize::from_str_radix(line.split(';').next().unwrap_or_default().trim(), 16)
+                .context("invalid inspector chunk size")?;
+            if size == 0 {
+                // Consume optional trailer fields and the terminating blank line.
+                while !read_http_line(&mut reader)?.is_empty() {}
+                break;
+            }
+            ensure!(
+                size <= MAX_HTTP_BYTES - body.len(),
+                "inspector chunk too large"
+            );
+            let start = body.len();
+            body.resize(start + size, 0);
+            reader
+                .read_exact(&mut body[start..])
+                .context("truncated inspector chunk")?;
+            ensure!(
+                read_http_line(&mut reader)?.is_empty(),
+                "missing chunk trailing CRLF"
+            );
+        }
     } else if let Some(len) = content_length {
-        ensure!(
-            rest.len() >= len,
-            "truncated HTTP body from inspector ({} < {len})",
-            rest.len()
-        );
-        rest[..len].to_vec()
+        ensure!(len <= MAX_HTTP_BYTES, "inspector Content-Length too large");
+        body.resize(len, 0);
+        reader
+            .read_exact(&mut body)
+            .context("truncated HTTP body from inspector")?;
     } else {
-        rest.to_vec()
-    };
-    Ok((headers, body))
+        reader.read_to_end(&mut body)?;
+    }
+    ensure!(reader.limit() > 0, "inspector HTTP response too large");
+    Ok(body)
 }
 
 fn find_header_end(buf: &[u8]) -> Option<usize> {
     buf.windows(4).position(|window| window == b"\r\n\r\n")
-}
-
-fn decode_chunked(mut data: &[u8]) -> Result<Vec<u8>> {
-    let mut out = Vec::new();
-    loop {
-        let crlf = data
-            .windows(2)
-            .position(|w| w == b"\r\n")
-            .context("invalid chunked HTTP encoding: missing size CRLF")?;
-        let size_line = std::str::from_utf8(&data[..crlf])
-            .context("invalid chunk size header")?
-            .split(';')
-            .next()
-            .unwrap_or_default()
-            .trim();
-        let size = usize::from_str_radix(size_line, 16)
-            .with_context(|| format!("invalid hex chunk size {size_line:?}"))?;
-        data = &data[crlf + 2..];
-        if size == 0 {
-            break;
-        }
-        ensure!(data.len() >= size + 2, "truncated chunked HTTP body");
-        out.extend_from_slice(&data[..size]);
-        ensure!(
-            &data[size..size + 2] == b"\r\n",
-            "missing chunk trailing CRLF"
-        );
-        data = &data[size + 2..];
-    }
-    Ok(out)
 }
 
 fn extract_ws_path(url: &str) -> Result<String> {
@@ -1058,12 +1114,40 @@ mod tests {
     #[test]
     fn chunked_http_decoding_and_ws_path_extraction() {
         let raw = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n";
-        let (_headers, body) = parse_http_response(raw).unwrap();
+        let body = read_http_body(&raw[..]).unwrap();
         assert_eq!(body, b"hello world");
         assert_eq!(
             extract_ws_path("ws://127.0.0.1:9229/abc-123").unwrap(),
             "/abc-123"
         );
+    }
+
+    #[test]
+    fn inspector_http_framing_handles_partial_reads_and_rejects_truncation() {
+        struct Bytewise<'a>(&'a [u8]);
+        impl Read for Bytewise<'_> {
+            fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+                let n = buf.len().min(1);
+                self.0.read(&mut buf[..n])
+            }
+        }
+
+        for raw in [
+            "HTTP/1.0 200 OK\r\ncontent-length: 2\r\n\r\n[]extra",
+            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1;ext=x\r\n[\r\n1\r\n]\r\n0\r\nX-Trailer: ok\r\n\r\n",
+            "HTTP/1.0 200 OK\r\n\r\n[]",
+        ] {
+            assert_eq!(read_http_body(Bytewise(raw.as_bytes())).unwrap(), b"[]");
+        }
+        for raw in [
+            "HTTP/1.0 200 OK\r\nContent-Length: 3\r\n\r\n[]",
+            "HTTP/1.0 200 OK\r\nContent-Length: bad\r\n\r\n[]",
+            "HTTP/1.0 200 OK\r\nContent-Length: 999999999\r\n\r\n[]",
+            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\r\n[]\r\n0\r\n",
+            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nffffffffffffffff\r\n",
+        ] {
+            assert!(read_http_body(raw.as_bytes()).is_err(), "{raw:?}");
+        }
     }
 
     fn read_client_ws_frame(stream: &mut TcpStream) -> (u8, Vec<u8>) {
@@ -1115,6 +1199,50 @@ mod tests {
         stream.flush().unwrap();
     }
 
+    const PAUSED_CHILD: &str = "OH_MY_ANTIGRAVITY_TEST_PAUSED_CHILD";
+
+    fn inject_with_test_child(port: u16, timeout: Duration) -> Result<()> {
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "font::tests::inspector_timeout_reaps_paused_child",
+            ])
+            .env(PAUSED_CHILD, "1")
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let result = inject_via_inspector(port, &mut child, &Config::default().font, timeout);
+        let exited = child.try_wait().unwrap().is_some();
+        if !exited {
+            child.kill().unwrap();
+            child.wait().unwrap();
+        }
+        assert_eq!(
+            exited,
+            result.is_err(),
+            "unexpected child state for {result:?}"
+        );
+        result
+    }
+
+    #[test]
+    fn inspector_timeout_reaps_paused_child() {
+        // The nested test process stands in for the detached desktop process.
+        if std::env::var_os(PAUSED_CHILD).is_some() {
+            thread::sleep(Duration::from_secs(10));
+            return;
+        }
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let err = inject_with_test_child(port, Duration::from_millis(200))
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("timed out waiting for Electron inspector"),
+            "{err}"
+        );
+    }
+
     #[test]
     fn loopback_mock_inspector_injects_css_handles_ping_fragments_and_resumes() {
         let listener = TcpListener::bind(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0)).unwrap();
@@ -1139,10 +1267,9 @@ mod tests {
                 json.len()
             );
             http.write_all(resp.as_bytes()).unwrap();
-            drop(http);
-
-            // Connection 2: WebSocket upgrade + protocol exchange
+            // Keep HTTP open until the client recognizes the final chunk.
             let (mut ws, _) = listener.accept().unwrap();
+            drop(http);
             let mut hs_buf = [0u8; 1024];
             let n = ws.read(&mut hs_buf).unwrap();
             let hs_str = String::from_utf8_lossy(&hs_buf[..n]);
@@ -1212,9 +1339,7 @@ mod tests {
             write_server_ws_frame(&mut ws, true, 0x1, resume_reply.as_bytes());
         });
 
-        let cfg = Config::default();
-        inject_via_inspector_with_check(port, &cfg.font, Duration::from_secs(5), || Ok(()))
-            .unwrap();
+        inject_with_test_child(port, Duration::from_secs(5)).unwrap();
         server.join().unwrap();
 
         let expr = captured_expr.lock().unwrap();
@@ -1228,11 +1353,20 @@ mod tests {
     }
 
     #[test]
-    fn loopback_mock_inspector_still_resumes_on_eval_exception() {
+    fn loopback_mock_inspector_reaps_child_on_eval_exception() {
+        let err = mock_inspector_failure(true);
+        assert!(err.contains("Error: boom"), "unexpected error: {err}");
+    }
+
+    #[test]
+    fn loopback_mock_inspector_reaps_child_on_resume_error() {
+        let err = mock_inspector_failure(false);
+        assert!(err.contains("Debugger.resume failed: rejected"), "{err}");
+    }
+
+    fn mock_inspector_failure(fail_eval: bool) -> String {
         let listener = TcpListener::bind(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
-        let resumed = Arc::new(Mutex::new(false));
-        let resumed_clone = Arc::clone(&resumed);
 
         let server = thread::spawn(move || {
             let (mut http, _) = listener.accept().unwrap();
@@ -1241,13 +1375,12 @@ mod tests {
             let json =
                 format!(r#"[{{"id":"t1","webSocketDebuggerUrl":"ws://127.0.0.1:{port}/t1"}}]"#);
             let resp = format!(
-                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{json}",
+                "HTTP/1.0 200 OK\r\nContent-Length: {}\r\n\r\n{json}",
                 json.len()
             );
             http.write_all(resp.as_bytes()).unwrap();
-            drop(http);
-
             let (mut ws, _) = listener.accept().unwrap();
+            drop(http);
             let mut hs_buf = [0u8; 1024];
             let _ = ws.read(&mut hs_buf).unwrap();
             ws.write_all(
@@ -1269,22 +1402,33 @@ mod tests {
                     .unwrap()
                     .contains("Runtime.evaluate")
             );
-            let exc_reply = r#"{"id":3,"result":{"exceptionDetails":{"text":"Uncaught","exception":{"description":"Error: boom"}}}}"#;
-            write_server_ws_frame(&mut ws, true, 0x1, exc_reply.as_bytes());
-
-            let (_, msg4) = read_client_ws_frame(&mut ws);
-            assert!(String::from_utf8(msg4).unwrap().contains("Debugger.resume"));
-            *resumed_clone.lock().unwrap() = true;
-            write_server_ws_frame(&mut ws, true, 0x1, br#"{"id":4,"result":{}}"#);
+            if fail_eval {
+                let exc_reply = r#"{"id":3,"result":{"exceptionDetails":{"text":"Uncaught","exception":{"description":"Error: boom"}}}}"#;
+                write_server_ws_frame(&mut ws, true, 0x1, exc_reply.as_bytes());
+                // The launcher must not resume a failed injection before cleanup.
+                assert_eq!(ws.read(&mut [0u8; 1]).unwrap(), 0);
+            } else {
+                write_server_ws_frame(
+                    &mut ws,
+                    true,
+                    0x1,
+                    br#"{"id":3,"result":{"result":{"value":"ok"}}}"#,
+                );
+                let (_, msg4) = read_client_ws_frame(&mut ws);
+                assert!(String::from_utf8(msg4).unwrap().contains("Debugger.resume"));
+                write_server_ws_frame(
+                    &mut ws,
+                    true,
+                    0x1,
+                    br#"{"id":4,"error":{"message":"rejected"}}"#,
+                );
+            }
         });
 
-        let cfg = Config::default();
-        let err =
-            inject_via_inspector_with_check(port, &cfg.font, Duration::from_secs(5), || Ok(()))
-                .unwrap_err()
-                .to_string();
+        let err = inject_with_test_child(port, Duration::from_secs(5))
+            .unwrap_err()
+            .to_string();
         server.join().unwrap();
-        assert!(err.contains("Error: boom"), "unexpected error: {err}");
-        assert!(*resumed.lock().unwrap());
+        err
     }
 }

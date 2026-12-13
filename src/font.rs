@@ -1051,13 +1051,23 @@ mod tests {
     fn build_css_contains_expected_variables_and_scale_math() {
         let cfg = Config::default();
         let css = build_css(&cfg.font);
-        assert!(css.contains(r#"--font-sans: "IntelHY", system-ui, -apple-system, "Segoe UI", sans-serif !important;"#));
+        assert!(css.contains(r#"--font-sans: "HYTangMeiRen", "HYTangMeiRen 55W", system-ui, -apple-system, "Segoe UI", sans-serif !important;"#));
         assert!(css.contains(r#"--font-mono: "IntelHY", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;"#));
-        assert!(css.contains("--vscode-font-family:"));
-        assert!(css.contains("--sdk-font-family:"));
-        assert!(css.contains("--editor-font-family:"));
-        assert!(css.contains("--vscode-editor-font-family:"));
-        assert!(css.contains("--sdk-font-family-mono:"));
+        for name in [
+            "--default-font-family",
+            "--vscode-font-family",
+            "--sdk-font-family",
+        ] {
+            assert!(css.contains(&format!(r#"{name}: "HYTangMeiRen", "HYTangMeiRen 55W","#)));
+        }
+        for name in [
+            "--default-mono-font-family",
+            "--editor-font-family",
+            "--vscode-editor-font-family",
+            "--sdk-font-family-mono",
+        ] {
+            assert!(css.contains(&format!(r#"{name}: "IntelHY","#)));
+        }
         assert!(css.contains("--app-font-scale: 0.928571 !important;"));
         assert!(css.contains("--font-size: 13px !important;"));
         assert!(css.contains("html, body, body[data-agy-font]"));
@@ -1343,6 +1353,7 @@ mod tests {
         server.join().unwrap();
 
         let expr = captured_expr.lock().unwrap();
+        assert!(expr.contains("HYTangMeiRen 55W"));
         assert!(expr.contains("IntelHY"));
         assert!(expr.contains("--app-font-scale: 0.928571"));
         assert!(expr.contains("--font-size: 13px"));

@@ -1,6 +1,6 @@
 # oh-my-antigravity
 
-Windows 上的 Antigravity 配置文件驱动启动器。通过 `config.toml` 统一描述启动行为，并通过 **AntigravityPlus** 快捷方式或命令行启动 Antigravity。当前版本提供**进程级独立代理**与**进程级 UI/代码字体定制**能力（默认字体 `IntelHY`、字号 `13px`），全程**不修改** Windows 系统代理、用户环境变量或 Antigravity 安装文件；原有 Antigravity 快捷方式照常使用。
+通过 **AntigravityPlus** 快捷方式或命令行启动 Antigravity 时，启动器会按 `config.toml` 为本次运行设置代理和字体。界面和聊天正文默认使用汉仪唐美人（`HYTangMeiRen`），行内代码和代码块使用 `IntelHY`，基础字号为 `13px`。启动器不修改 Windows 系统代理、用户环境变量或 Antigravity 安装文件，原有快捷方式仍可照常使用。
 
 配置采用分段式 TOML 结构（`[antigravity]`、`[proxy]`、`[font]`），方便后续平滑扩展更多能力，无需堆砌命令行参数。
 
@@ -8,7 +8,7 @@ Windows 上的 Antigravity 配置文件驱动启动器。通过 `config.toml` �
 
 - **配置文件驱动与可扩展设计**：通过 `[antigravity]`、`[proxy]`、`[font]` 等配置段统一管理启动参数，后续功能扩展可直接新增配置段；启用严格字段校验，拒绝未知字段，避免拼写错误静默失效。
 - **进程级代理隔离**：仅为本次启动的 `Antigravity.exe` 注入 Chromium 代理参数与进程环境变量，退出即失效；也可在配置中将 `[proxy].enabled` 设为 `false` 关闭代理注入。
-- **无侵入字体与字号定制**：支持自定义 UI 字体、等宽/代码字体与像素字号（默认 `IntelHY` / `13px`），通过一次性本地 Node Inspector 注入用户样式并在注入后立即关闭调试端口，不改动 `Antigravity.exe` 或 `app.asar`，不写入临时脚本文件，也不污染进程环境变量。
+- **普通字体和等宽字体**可分别设置，两者共用一个基础字号。启动器通过本地 Node Inspector 注入用户样式，随后关闭调试端口。字体注入不改动 `Antigravity.exe` 或 `app.asar`，不写入临时脚本，也不添加环境变量。
 - **独立入口与原生图标**：从本机 `Antigravity.exe` 提取原始多尺寸图标，生成独立的 `AntigravityPlus.lnk` 快捷方式，并绑定对应配置文件。
 - **防重复启动**：若当前 Windows 会话已有 `Antigravity.exe` 运行，拒绝重复拉起并提示先完全退出，避免复用旧进程导致配置未生效。
 - **无残留控制台**：以分离模式启动 `Antigravity.exe` 并断开标准输入/输出继承；启动器完成字体注入与后端环境校验后自动退出，控制台窗口随之关闭。
@@ -20,7 +20,7 @@ Windows 上的 Antigravity 配置文件驱动启动器。通过 `config.toml` �
 - 已安装 Antigravity（默认路径 `%LOCALAPPDATA%\Programs\antigravity\Antigravity.exe`）
 - 已安装 Rust MSVC 工具链与 Visual Studio C++ 构建工具
 - 若启用代理（默认开启），本地代理服务需正在监听（默认 `http://127.0.0.1:7897`）
-- 若启用自定义字体（默认开启 `IntelHY`），对应字体需已安装在 Windows 系统中
+- 要显示默认字体，请先在 Windows 中安装汉仪唐美人和 `IntelHY`。缺少对应字体时，页面会使用后备字体。
 
 ## 快速开始
 
@@ -116,11 +116,11 @@ verify_timeout_ms = 15000
 # 是否启用进程级 UI 字体注入（通过 Electron 一次性本地 Node Inspector，不修改安装文件）。
 enabled = true
 
-# 主界面字体（支持单个字体名或逗号分隔的字体回退列表）。
-family = "IntelHY"
+# 界面和聊天正文共用普通字体。下面两个名称对应同一款字体。
+family = "HYTangMeiRen, HYTangMeiRen 55W"
 
-# 可选：等宽/代码字体；省略或留空时默认继承 `family`。
-# mono_family = "IntelHY"
+# 行内代码和代码块使用等宽字体。设为 "" 可跟随普通字体。
+mono_family = "IntelHY"
 
 # 基础界面字号（单位 px，范围 8..=48）；支持字符串如 "13px" / "13.5px" / "13" 或数字如 13 / 13.5。
 size = "13px"
@@ -138,8 +138,8 @@ size = "13px"
 | `[proxy]` | `verify_env` | 布尔值 | `true` | 是否核对 `language_server.exe` 的代理环境变量；设为 `false` 时保留代理环境变量并跳过校验 |
 | `[proxy]` | `verify_timeout_ms` | 整数（毫秒） | `15000` | 等待 `language_server.exe` 校验的超时时间；设为 `0` 表示禁用校验 |
 | `[font]` | `enabled` | 布尔值 | `true` | 是否启用进程级字体注入；设为 `false` 时不传入 `--inspect-brk`，也不连接本地 Inspector |
-| `[font]` | `family` | 字符串 | `"IntelHY"` | 主界面字体名称（支持逗号分隔列表）；启用时不能为空，且不允许控制字符或破坏 CSS 语法的字符（如 `{`、`}`、`;`、`\`、`/*`、`*/`） |
-| `[font]` | `mono_family` | 字符串（可选） | 继承 `family` | 代码/等宽区域字体名称；省略或留空时与 `family` 保持一致 |
+| `[font]` | `family` | 字符串 | `"HYTangMeiRen, HYTangMeiRen 55W"` | 侧边栏、菜单、设置和聊天正文共用的字体。可用逗号分隔多个字体名，按顺序尝试。启用时不能为空，也不能包含控制字符或破坏 CSS 语法的字符（如 `{`、`}`、`;`、`\`、`/*`、`*/`） |
+| `[font]` | `mono_family` | 字符串（可选） | `"IntelHY"` | 行内代码、代码块等区域的等宽字体。省略时使用 `IntelHY`，显式设为 `""` 或仅含空格的字符串时跟随 `family` |
 | `[font]` | `size` | 字符串或数字 | `"13px"` | 基础界面字号（范围 `8..=48` px）；支持 `"13px"`、`"13.5px"`、`"13"`（不区分大小写）或数字 `13` / `13.5`，按 `size / 14` 自动计算 `--app-font-scale` |
 
 ## 工作原理
@@ -199,6 +199,8 @@ oh-my-antigravity install [-c|--config <PATH>] [--output-dir <DIRECTORY>] [--dry
 | `--output-dir <DIRECTORY>` | 未设置 | 将启动器、图标、快捷方式（以及未指定 `--config` 时的默认 `config.toml`）输出到该目录，不修改开始菜单 |
 
 ## 更新与卸载
+
+旧配置如果只设置了 `family`，升级后等宽区域会默认使用 `IntelHY`。如需继续让等宽字体跟随普通字体，请在 `[font]` 下写入 `mono_family = ""`。
 
 - **更新**：重新编译后再次执行 `install` 会覆盖更新 `oh-my-antigravity.exe`、`AntigravityPlus.ico` 与 `AntigravityPlus.lnk`，同时**保留并校验**安装目录中已存在的 `config.toml`，不会覆盖你的自定义配置。若使用自定义外部配置文件，更新时重新传入 `--config <PATH>` 即可。
 - **卸载（开始菜单安装）**：删除以下路径即可：

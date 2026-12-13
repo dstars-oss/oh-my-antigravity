@@ -504,7 +504,9 @@ fn main() {
         "disabled"
     );
 
-    // 6. Default [font] (omitted from TOML): one-shot inspector injects IntelHY / 13px and resumes child.
+    // 6. Omitting [font] applies the default UI and code fonts and resumes the child.
+    let default_summary =
+        "Font: HYTangMeiRen, HYTangMeiRen 55W / 13px (scale 0.928571) (mono: IntelHY)";
     let desktop_font_default = scratch_dir.join(format!("mock-desktop-{id}-font-default.exe"));
     let done_font_default = scratch_dir.join("font-default.done");
     let cfg_font_default = scratch_dir.join("font-default.toml");
@@ -530,7 +532,7 @@ fn main() {
     let font_default_stdout = String::from_utf8_lossy(&font_default.stdout);
     assert!(font_default.status.success(), "{font_default:?}");
     assert!(
-        font_default_stdout.contains("Font: IntelHY / 13px (scale 0.928571)"),
+        font_default_stdout.contains(default_summary),
         "{font_default:?}"
     );
     assert!(
@@ -540,6 +542,10 @@ fn main() {
     let captured_default = wait_for_file(&done_font_default, Duration::from_secs(5));
     assert!(
         captured_default.starts_with("resumed\n"),
+        "{captured_default}"
+    );
+    assert!(
+        captured_default.contains("HYTangMeiRen 55W"),
         "{captured_default}"
     );
     assert!(captured_default.contains("IntelHY"), "{captured_default}");
@@ -605,7 +611,7 @@ fn main() {
         "{captured_custom}"
     );
 
-    // 8. --dry-run prints Font: IntelHY / 13px ... without launching the process.
+    // 8. --dry-run reports the same defaults without launching the process.
     let done_dry_run = scratch_dir.join("dry-run.done");
     let dry_run = Command::new(env!("CARGO_BIN_EXE_oh-my-antigravity"))
         .args(["launch", "--config"])
@@ -617,10 +623,7 @@ fn main() {
         .unwrap();
     let dry_run_stdout = String::from_utf8_lossy(&dry_run.stdout);
     assert!(dry_run.status.success(), "{dry_run:?}");
-    assert!(
-        dry_run_stdout.contains("Font: IntelHY / 13px (scale 0.928571)"),
-        "{dry_run:?}"
-    );
+    assert!(dry_run_stdout.contains(default_summary), "{dry_run:?}");
     assert!(
         dry_run_stdout.contains("--inspect-brk=127.0.0.1:<port>"),
         "{dry_run:?}"

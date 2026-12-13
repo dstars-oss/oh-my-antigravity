@@ -15,63 +15,13 @@ const PROGRAM: &str = env!("CARGO_PKG_NAME");
 const DEFAULT_PROXY_SERVER: &str = "http://127.0.0.1:7897";
 const DEFAULT_NO_PROXY: [&str; 3] = ["localhost", "127.0.0.1", "::1"];
 const DEFAULT_VERIFY_TIMEOUT_MS: u32 = 15_000;
-const DEFAULT_FONT_FAMILY: &str = "IntelHY";
+const DEFAULT_FONT_FAMILY: &str = "HYTangMeiRen, HYTangMeiRen 55W";
+const DEFAULT_MONO_FONT_FAMILY: &str = "IntelHY";
 const DEFAULT_FONT_SIZE_PX: f64 = 13.0;
 const MIN_FONT_SIZE_PX: f64 = 8.0;
 const MAX_FONT_SIZE_PX: f64 = 48.0;
 
-pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"# oh-my-antigravity configuration file
-#
-# Launch discovery order when `--config` is omitted:
-#   1. <oh-my-antigravity.exe directory>\config.toml
-#   2. %LOCALAPPDATA%\oh-my-antigravity\config.toml
-#   3. Built-in defaults
-
-[antigravity]
-# Optional path to Antigravity.exe.
-# Relative paths are resolved relative to the directory containing this file.
-# Omit this key to use %LOCALAPPDATA%\Programs\antigravity\Antigravity.exe.
-# exe = 'C:\Users\you\AppData\Local\Programs\antigravity\Antigravity.exe'
-
-[proxy]
-# Enable or disable proxy injection.
-# When false, no Chromium proxy flags are added, proxy environment variables
-# are left untouched, and language_server.exe verification is skipped.
-enabled = true
-
-# Proxy URL for Chromium and the language server.
-# Must not contain spaces or embedded credentials (user:pass@host).
-server = "http://127.0.0.1:7897"
-
-# Hosts excluded from the proxy (NO_PROXY and Chromium --proxy-bypass-list).
-# Accepts either a TOML array of strings or a comma/semicolon-separated string.
-no_proxy = ["localhost", "127.0.0.1", "::1"]
-
-# Inject HTTP_PROXY / HTTPS_PROXY / ALL_PROXY / NO_PROXY into the child process.
-# When false, inherited proxy environment variables are removed and verification is skipped.
-inject_env = true
-
-# Verify that language_server.exe inherits the expected proxy environment variables.
-verify_env = true
-
-# Maximum time in milliseconds to wait for language_server.exe verification.
-# Set to 0 to disable verification.
-verify_timeout_ms = 15000
-
-[font]
-# Enable or disable process-scoped UI font injection via Electron's one-shot Node Inspector.
-# Does not modify Antigravity installation files; closes the inspector immediately after injection.
-enabled = true
-
-# Primary UI font family (single family name or comma-separated list).
-family = "IntelHY"
-
-# Optional monospace/code font family. Omit or leave blank to inherit `family`.
-# mono_family = "IntelHY"
-
-# Base UI font size in pixels (8..=48). Accepts a string like "13px" or a number like 13.
-size = "13px"
-"#;
+pub const DEFAULT_CONFIG_TEMPLATE: &str = include_str!("../config.example.toml");
 
 #[derive(Debug, Clone, PartialEq, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -217,7 +167,7 @@ impl Default for FontConfig {
         Self {
             enabled: true,
             family: DEFAULT_FONT_FAMILY.to_string(),
-            mono_family: None,
+            mono_family: Some(DEFAULT_MONO_FONT_FAMILY.to_string()),
             size: FontSize::default(),
         }
     }
@@ -523,7 +473,7 @@ mod tests {
     }
 
     #[test]
-    fn default_template_round_trips_and_matches_example_file() {
+    fn default_template_matches_built_in_defaults() {
         let parsed = Config::parse(DEFAULT_CONFIG_TEMPLATE).unwrap();
         assert_eq!(parsed, Config::default());
         assert_eq!(parsed.proxy.no_proxy_env(), "localhost,127.0.0.1,::1");
@@ -533,14 +483,15 @@ mod tests {
         );
         assert!(parsed.proxy.should_verify());
         assert!(parsed.font.enabled);
-        assert_eq!(parsed.font.effective_family(), "IntelHY");
+        assert_eq!(
+            parsed.font.effective_family(),
+            "HYTangMeiRen, HYTangMeiRen 55W"
+        );
         assert_eq!(parsed.font.effective_mono_family(), "IntelHY");
         assert_eq!(parsed.font.size.px(), 13.0);
         assert_eq!(parsed.font.size.format_px(), "13px");
 
-        let example = include_str!("../config.example.toml").replace("\r\n", "\n");
-        let template = DEFAULT_CONFIG_TEMPLATE.replace("\r\n", "\n");
-        assert_eq!(template, example);
+        assert_eq!(Config::parse("[font]").unwrap(), parsed);
     }
 
     #[test]
@@ -660,6 +611,19 @@ server = "http://user:secret@invalid host"
 
         let zero_timeout = Config::parse("[proxy]\nverify_timeout_ms = 0").unwrap();
         assert!(!zero_timeout.proxy.should_verify());
+    }
+
+    #[test]
+    fn font_families_can_be_overridden_independently() {
+        let ui = Config::parse("[font]\nfamily = 'Inter'").unwrap().font;
+        assert_eq!(ui.effective_family(), "Inter");
+        assert_eq!(ui.effective_mono_family(), "IntelHY");
+
+        let code = Config::parse("[font]\nmono_family = 'Consolas'")
+            .unwrap()
+            .font;
+        assert_eq!(code.effective_family(), "HYTangMeiRen, HYTangMeiRen 55W");
+        assert_eq!(code.effective_mono_family(), "Consolas");
     }
 
     #[test]

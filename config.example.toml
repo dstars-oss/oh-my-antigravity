@@ -41,11 +41,12 @@ verify_timeout_ms = 15000
 # Does not modify Antigravity installation files; closes the inspector immediately after injection.
 enabled = true
 
-# Primary UI font family (single family name or comma-separated list).
-family = "IntelHY"
+# UI and chat text. List font families in order, separated by commas.
+# The two defaults are the typographic and Windows family names of the same font.
+family = "HYTangMeiRen, HYTangMeiRen 55W"
 
-# Optional monospace/code font family. Omit or leave blank to inherit `family`.
-# mono_family = "IntelHY"
+# Code and monospace text. Omit for IntelHY, or set to "" to inherit `family`.
+mono_family = "IntelHY"
 
 # Base UI font size in pixels (8..=48). Accepts a string like "13px" or a number like 13.
 size = "13px"

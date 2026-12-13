@@ -1,0 +1,41 @@
+# oh-my-antigravity configuration file
+#
+# Launch discovery order when `--config` is omitted:
+#   1. <oh-my-antigravity.exe directory>\config.toml
+#   2. %LOCALAPPDATA%\oh-my-antigravity\config.toml
+#   3. Built-in defaults
+
+[antigravity]
+# Optional path to Antigravity.exe.
+# Relative paths are resolved relative to the directory containing this file.
+# Omit this key to use %LOCALAPPDATA%\Programs\antigravity\Antigravity.exe.
+# exe = 'C:\Users\you\AppData\Local\Programs\antigravity\Antigravity.exe'
+
+[proxy]
+# Enable or disable proxy injection.
+# When false, no Chromium proxy flags are added, proxy environment variables
+# are left untouched, and language_server.exe verification is skipped.
+enabled = true
+
+# Proxy URL for Chromium and the language server.
+# Must not contain spaces or embedded credentials (user:pass@host).
+server = "http://127.0.0.1:7897"
+
+# Hosts excluded from the proxy (NO_PROXY and Chromium --proxy-bypass-list).
+# Accepts either a TOML array of strings or a comma/semicolon-separated string.
+no_proxy = ["localhost", "127.0.0.1", "::1"]
+
+# Inject HTTP_PROXY / HTTPS_PROXY / ALL_PROXY / NO_PROXY into the child process.
+# When false, inherited proxy environment variables are removed and verification is skipped.
+inject_env = true
+
+# Verify that language_server.exe inherits the expected proxy environment variables.
+verify_env = true
+
+# Maximum time in milliseconds to wait for language_server.exe verification.
+# Set to 0 to disable verification.
+verify_timeout_ms = 15000
+
+# Future extensions can live in dedicated sections, for example:
+# [font]
+# family = "JetBrains Mono"

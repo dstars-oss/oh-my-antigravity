@@ -1,16 +1,17 @@
 # oh-my-antigravity
 
-Windows 上的 Antigravity 配置文件驱动启动器。通过 `config.toml` 统一描述启动行为，并通过 **AntigravityPlus** 快捷方式或命令行启动 Antigravity。当前版本提供进程级独立代理能力，让本次启动的应用及支持代理环境变量的子进程（如 `language_server.exe`）走指定本地代理，而**不修改** Windows 系统代理、用户环境变量或 Antigravity 安装文件；原有 Antigravity 快捷方式照常使用。
+Windows 上的 Antigravity 配置文件驱动启动器。通过 `config.toml` 统一描述启动行为，并通过 **AntigravityPlus** 快捷方式或命令行启动 Antigravity。当前版本提供**进程级独立代理**与**进程级 UI/代码字体定制**能力（默认字体 `IntelHY`、字号 `13px`），全程**不修改** Windows 系统代理、用户环境变量或 Antigravity 安装文件；原有 Antigravity 快捷方式照常使用。
 
-配置采用分段式 TOML 结构，方便后续平滑扩展更多能力（例如字体配置等），无需堆砌命令行参数。
+配置采用分段式 TOML 结构（`[antigravity]`、`[proxy]`、`[font]`），方便后续平滑扩展更多能力，无需堆砌命令行参数。
 
 ## 特性
 
-- **配置文件驱动与可扩展设计**：通过 `[antigravity]`、`[proxy]` 等配置段统一管理启动参数，后续功能扩展可直接新增配置段；启用严格字段校验，拒绝未知字段，避免拼写错误静默失效。
+- **配置文件驱动与可扩展设计**：通过 `[antigravity]`、`[proxy]`、`[font]` 等配置段统一管理启动参数，后续功能扩展可直接新增配置段；启用严格字段校验，拒绝未知字段，避免拼写错误静默失效。
 - **进程级代理隔离**：仅为本次启动的 `Antigravity.exe` 注入 Chromium 代理参数与进程环境变量，退出即失效；也可在配置中将 `[proxy].enabled` 设为 `false` 关闭代理注入。
+- **无侵入字体与字号定制**：支持自定义 UI 字体、等宽/代码字体与像素字号（默认 `IntelHY` / `13px`），通过一次性本地 Node Inspector 注入用户样式并在注入后立即关闭调试端口，不改动 `Antigravity.exe` 或 `app.asar`，不写入临时脚本文件，也不污染进程环境变量。
 - **独立入口与原生图标**：从本机 `Antigravity.exe` 提取原始多尺寸图标，生成独立的 `AntigravityPlus.lnk` 快捷方式，并绑定对应配置文件。
 - **防重复启动**：若当前 Windows 会话已有 `Antigravity.exe` 运行，拒绝重复拉起并提示先完全退出，避免复用旧进程导致配置未生效。
-- **无残留控制台**：以分离模式启动 `Antigravity.exe` 并断开标准输入/输出继承；校验完成后启动器自动退出，控制台窗口随之关闭。
+- **无残留控制台**：以分离模式启动 `Antigravity.exe` 并断开标准输入/输出继承；启动器完成字体注入与后端环境校验后自动退出，控制台窗口随之关闭。
 - **后端环境校验**：启动后只读核对直接子进程 `language_server.exe` 是否继承了预期的代理环境变量，不记录无关环境变量内容。
 
 ## 环境要求
@@ -19,6 +20,7 @@ Windows 上的 Antigravity 配置文件驱动启动器。通过 `config.toml` �
 - 已安装 Antigravity（默认路径 `%LOCALAPPDATA%\Programs\antigravity\Antigravity.exe`）
 - 已安装 Rust MSVC 工具链与 Visual Studio C++ 构建工具
 - 若启用代理（默认开启），本地代理服务需正在监听（默认 `http://127.0.0.1:7897`）
+- 若启用自定义字体（默认开启 `IntelHY`），对应字体需已安装在 Windows 系统中
 
 ## 快速开始
 
@@ -33,7 +35,7 @@ cargo build --release --locked
 
 首次安装且未指定 `--config` 时，会自动在 `%LOCALAPPDATA%\oh-my-antigravity\config.toml` 生成默认配置文件（若文件已存在则会保留原有内容，不会覆盖），并将 `launch --config <绝对路径>` 写入开始菜单中的 `AntigravityPlus.lnk`。
 
-如需修改代理地址或 `Antigravity.exe` 路径，直接编辑 `%LOCALAPPDATA%\oh-my-antigravity\config.toml` 即可，无需重新生成快捷方式。
+如需修改代理地址、字体/字号或 `Antigravity.exe` 路径，直接编辑 `%LOCALAPPDATA%\oh-my-antigravity\config.toml` 即可，无需重新生成快捷方式。
 
 确认代理已在目标地址监听，**完全退出**已打开的 Antigravity，然后从开始菜单启动 **AntigravityPlus**。
 
@@ -110,9 +112,18 @@ verify_env = true
 # 等待 language_server.exe 校验的超时时间（毫秒）；设为 0 表示禁用校验。
 verify_timeout_ms = 15000
 
-# 预留扩展示例（后续能力可在新配置段中扩展，无需增加 CLI 参数）：
-# [font]
-# family = "JetBrains Mono"
+[font]
+# 是否启用进程级 UI 字体注入（通过 Electron 一次性本地 Node Inspector，不修改安装文件）。
+enabled = true
+
+# 主界面字体（支持单个字体名或逗号分隔的字体回退列表）。
+family = "IntelHY"
+
+# 可选：等宽/代码字体；省略或留空时默认继承 `family`。
+# mono_family = "IntelHY"
+
+# 基础界面字号（单位 px，范围 8..=48）；支持字符串如 "13px" / "13.5px" / "13" 或数字如 13 / 13.5。
+size = "13px"
 ```
 
 ### 配置项说明
@@ -126,8 +137,14 @@ verify_timeout_ms = 15000
 | `[proxy]` | `inject_env` | 布尔值 | `true` | 是否注入 `HTTP_PROXY`、`HTTPS_PROXY`、`ALL_PROXY`、`NO_PROXY`；设为 `false` 时清除继承的代理环境变量并跳过后端校验 |
 | `[proxy]` | `verify_env` | 布尔值 | `true` | 是否核对 `language_server.exe` 的代理环境变量；设为 `false` 时保留代理环境变量并跳过校验 |
 | `[proxy]` | `verify_timeout_ms` | 整数（毫秒） | `15000` | 等待 `language_server.exe` 校验的超时时间；设为 `0` 表示禁用校验 |
+| `[font]` | `enabled` | 布尔值 | `true` | 是否启用进程级字体注入；设为 `false` 时不传入 `--inspect-brk`，也不连接本地 Inspector |
+| `[font]` | `family` | 字符串 | `"IntelHY"` | 主界面字体名称（支持逗号分隔列表）；启用时不能为空，且不允许控制字符或破坏 CSS 语法的字符（如 `{`、`}`、`;`、`\`、`/*`、`*/`） |
+| `[font]` | `mono_family` | 字符串（可选） | 继承 `family` | 代码/等宽区域字体名称；省略或留空时与 `family` 保持一致 |
+| `[font]` | `size` | 字符串或数字 | `"13px"` | 基础界面字号（范围 `8..=48` px）；支持 `"13px"`、`"13.5px"`、`"13"`（不区分大小写）或数字 `13` / `13.5`，按 `size / 14` 自动计算 `--app-font-scale` |
 
-## 工作原理与代理范围
+## 工作原理
+
+### 代理隔离（`[proxy]`）
 
 当 `[proxy].enabled = true`（默认）时，启动器执行以下步骤：
 
@@ -146,9 +163,19 @@ verify_timeout_ms = 15000
 3. **分离控制台启动**：使用 `DETACHED_PROCESS` 与空标准流拉起 `Antigravity.exe`，避免 Electron 日志刷屏当前终端或导致快捷方式控制台窗口常驻。
 4. **校验 `language_server.exe`**：当 `inject_env = true`、`verify_env = true` 且 `verify_timeout_ms > 0` 时，默认等待最多 15 秒，待同一直接子进程 `language_server.exe` 稳定运行至少 1 秒后，只读校验其进程环境块中的上述 4 个变量。校验失败时输出原因（快捷方式启动时弹窗提示）并保留已启动的应用。
 
-当 `[proxy].enabled = false` 时，启动器会跳过代理地址校验，不传入 `--proxy-server` / `--proxy-bypass-list`，不修改任何代理环境变量，也不执行 `language_server.exe` 校验，仅以防重复启动与分离控制台方式拉起 `Antigravity.exe`。
+当 `[proxy].enabled = false` 时，启动器会跳过代理地址校验，不传入 `--proxy-server` / `--proxy-bypass-list`，不修改任何代理环境变量，也不执行 `language_server.exe` 校验。
 
 > 环境变量校验仅确认后端进程已继承代理配置；如需确认实际模型请求是否经过代理，请查看代理客户端的连接日志。
+
+### 字体注入（`[font]`）
+
+当 `[font].enabled = true`（默认）时，启动器采用**一次性 Electron Node Inspector 注入**机制：
+
+1. **临时回环端口启动**：启动器先预留一个本地回环端口，以 `--inspect-brk=127.0.0.1:<port>` 参数拉起 `Antigravity.exe`，让 Electron 主进程在入口处短暂暂停。
+2. **一次性注入并立即关闭调试器**：启动器通过本地回环 `/json/list` 与 WebSocket 连接到主进程，在入口断点处注册 `app.on("web-contents-created", ...)` 监听，随即调用 `Debugger.resume` 放行启动，并在 Electron 内部调度 `inspector.close()` 立即关闭调试端口。整个过程**不修改任何安装文件、不落盘临时脚本、不注入额外环境变量、也不遗留常驻调试端口**。
+3. **精准作用域与样式覆盖**：钩子仅针对 Antigravity 本地主界面（非 `webview`、`session.defaultSession`、且 URL 位于 `127.0.0.1` / `localhost` / `[::1]`）调用 `webContents.insertCSS(css, { cssOrigin: "user" })`，不影响内置浏览器标签页或隔离的 MCP 视图。注入的 `!important` 用户样式会覆盖 `--font-sans`、`--default-font-family`、`--vscode-font-family`、`--sdk-font-family`、`--font-mono`、`--default-mono-font-family`、`--editor-font-family`、`--vscode-editor-font-family`、`--sdk-font-family-mono` 以及 `--app-font-scale`（`size / 14`）和 `--font-size`，并在页面导航或重载时自动重新应用、清理旧样式键，同时覆盖同会话内新打开的窗口。
+
+当 `[font].enabled = false` 时，启动器不会传入 `--inspect-brk` 参数，也不会进行任何 Inspector 通信。
 
 ## 命令行参考
 
@@ -163,7 +190,7 @@ oh-my-antigravity install [-c|--config <PATH>] [--output-dir <DIRECTORY>] [--dry
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
 | `-c, --config <PATH>` | 自动查找 / 安装目录 `config.toml` | 指定 TOML 配置文件路径。`launch` 下文件必须存在；`install` 下会校验并直接绑定到该文件的绝对路径，不复制文件 |
-| `--dry-run` | 关闭 | 仅预览启动配置或安装路径，不启动应用也不写入任何文件 |
+| `--dry-run` | 关闭 | 仅预览启动配置（含代理与字体摘要）或安装路径，不启动应用也不写入任何文件 |
 
 ### `install` 专属参数
 
@@ -189,5 +216,5 @@ cargo run -- launch --dry-run
 cargo run -- install --dry-run
 ```
 
-- `cargo test --locked` 会运行配置解析、CLI、安装逻辑单元测试，以及 [tests/process_tree.rs](tests/process_tree.rs) 端到端集成测试，使用独立模拟进程覆盖配置文件驱动的重复启动拦截、`--proxy-bypass-list` 透传、标准输出分离、子进程环境变量继承、缺失变量检测、`inject_env = false`、`proxy.enabled = false` 以及缺失配置与未知字段报错。
+- `cargo test --locked` 会运行配置解析、字体 CSS/Inspector 协议、CLI、安装逻辑单元测试，以及 [tests/process_tree.rs](tests/process_tree.rs) 端到端集成测试，使用独立模拟进程覆盖配置文件驱动的重复启动拦截、`--proxy-bypass-list` 透传、标准输出分离、子进程环境变量继承、缺失变量检测、`inject_env = false`、`proxy.enabled = false`、默认与自定义 `[font]` 的模拟 Inspector 注入与恢复、`[font].enabled = false`、`--dry-run` 预览以及配置错误拦截。
 - 两条 `--dry-run` 命令默认检查本机已安装的 Antigravity；也可配合 `--config <PATH>` 验证自定义配置。

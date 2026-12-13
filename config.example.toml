@@ -36,6 +36,16 @@ verify_env = true
 # Set to 0 to disable verification.
 verify_timeout_ms = 15000
 
-# Future extensions can live in dedicated sections, for example:
-# [font]
-# family = "JetBrains Mono"
+[font]
+# Enable or disable process-scoped UI font injection via Electron's one-shot Node Inspector.
+# Does not modify Antigravity installation files; closes the inspector immediately after injection.
+enabled = true
+
+# Primary UI font family (single family name or comma-separated list).
+family = "IntelHY"
+
+# Optional monospace/code font family. Omit or leave blank to inherit `family`.
+# mono_family = "IntelHY"
+
+# Base UI font size in pixels (8..=48). Accepts a string like "13px" or a number like 13.
+size = "13px"

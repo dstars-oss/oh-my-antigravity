@@ -1,4 +1,5 @@
 mod config;
+mod font;
 mod icon;
 mod install;
 mod process;
@@ -14,6 +15,8 @@ use clap::{Parser, Subcommand};
 use windows::Win32::System::Threading::DETACHED_PROCESS;
 
 use crate::config::Config;
+
+const INSPECTOR_TIMEOUT: Duration = Duration::from_secs(15);
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -60,6 +63,7 @@ fn launch(config_path: Option<PathBuf>, dry_run: bool) -> Result<()> {
     }
 
     let proxy = &loaded.config.proxy;
+    let font = &loaded.config.font;
     let mut args = Vec::new();
     if proxy.enabled {
         args.push(format!("--proxy-server={}", proxy.server));
@@ -67,6 +71,18 @@ fn launch(config_path: Option<PathBuf>, dry_run: bool) -> Result<()> {
             args.push(format!("--proxy-bypass-list={bypass}"));
         }
     }
+    let inspector_port = if font.enabled {
+        if dry_run {
+            args.push("--inspect-brk=127.0.0.1:<port>".to_string());
+            None
+        } else {
+            let port = font::reserve_loopback_port()?;
+            args.push(format!("--inspect-brk=127.0.0.1:{port}"));
+            Some(port)
+        }
+    } else {
+        None
+    };
 
     let mut command = Command::new(&exe);
     command
@@ -110,6 +126,21 @@ fn launch(config_path: Option<PathBuf>, dry_run: bool) -> Result<()> {
             proxy.verify_timeout_ms
         );
     }
+
+    if !font.enabled {
+        println!("Font: disabled");
+    } else {
+        let family = font.effective_family();
+        let mono = font.effective_mono_family();
+        let size = font.size.format_px();
+        let scale = font.size.format_scale();
+        if mono != family {
+            println!("Font: {family} / {size} (scale {scale}) (mono: {mono})");
+        } else {
+            println!("Font: {family} / {size} (scale {scale})");
+        }
+    }
+
     if dry_run {
         return Ok(());
     }
@@ -122,6 +153,10 @@ fn launch(config_path: Option<PathBuf>, dry_run: bool) -> Result<()> {
         .spawn()
         .with_context(|| format!("failed to start {}", exe.display()))?;
     println!("Started Antigravity (PID {}).", app.id());
+    if let Some(port) = inspector_port {
+        font::inject_via_inspector(port, &mut app, font, INSPECTOR_TIMEOUT)?;
+        println!("Font check: ok (injected via inspector, debugger closed)");
+    }
     if verify {
         let timeout = Duration::from_millis(proxy.verify_timeout_ms.into());
         let pid = process::verify_server(&mut app, &vars, timeout)?;

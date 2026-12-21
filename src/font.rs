@@ -94,6 +94,23 @@ html, body, body[data-agy-font] {{\n\
   --vscode-editor-font-family: {mono} !important;\n\
   --sdk-font-family-mono: {mono} !important;\n\
   font-family: var(--font-sans) !important;\n\
+}}\n\
+body[data-agy-font=\"google-sans\"],\n\
+body[data-agy-font=\"google-sans\"] :where(.font-sans) {{\n\
+  --font-weight-light: 300 !important;\n\
+  --font-weight-normal: 400 !important;\n\
+  --font-weight-medium: 500 !important;\n\
+  --font-weight-semibold: 600 !important;\n\
+  --font-weight-bold: 700 !important;\n\
+  --font-weight-black: 900 !important;\n\
+  --agy-gsf-bold-wght: 600 !important;\n\
+  --agy-gsf-fvs: normal !important;\n\
+  --agy-gsf-italic: italic !important;\n\
+  font-variation-settings: normal !important;\n\
+  font-variant-ligatures: normal !important;\n\
+}}\n\
+body[data-agy-font=\"google-sans\"] :is(h1, h2, h3, h4, h5, h6) {{\n\
+  --agy-gsf-bold-wght: 600 !important;\n\
 }}\n"
     )
 }
@@ -1072,6 +1089,20 @@ mod tests {
         assert!(css.contains("--font-size: 13px !important;"));
         assert!(css.contains("html, body, body[data-agy-font]"));
         assert!(css.contains("font-family: var(--font-sans) !important;"));
+        assert!(css.contains(r#"body[data-agy-font="google-sans"],"#));
+        assert!(css.contains(r#"body[data-agy-font="google-sans"] :where(.font-sans)"#));
+        assert!(css.contains("--font-weight-light: 300 !important;"));
+        assert!(css.contains("--font-weight-normal: 400 !important;"));
+        assert!(css.contains("--font-weight-medium: 500 !important;"));
+        assert!(css.contains("--font-weight-semibold: 600 !important;"));
+        assert!(css.contains("--font-weight-bold: 700 !important;"));
+        assert!(css.contains("--font-weight-black: 900 !important;"));
+        assert!(css.contains("--agy-gsf-bold-wght: 600 !important;"));
+        assert!(css.contains("--agy-gsf-fvs: normal !important;"));
+        assert!(css.contains("--agy-gsf-italic: italic !important;"));
+        assert!(css.contains("font-variation-settings: normal !important;"));
+        assert!(css.contains("font-variant-ligatures: normal !important;"));
+        assert!(css.contains(r#"body[data-agy-font="google-sans"] :is(h1, h2, h3, h4, h5, h6)"#));
 
         let custom = Config::parse(
             "[font]\nfamily = \"Inter\"\nmono_family = \"Cascadia Code\"\nsize = 14\n",

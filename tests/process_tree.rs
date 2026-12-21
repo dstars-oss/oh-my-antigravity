@@ -557,6 +557,18 @@ fn main() {
         captured_default.contains("--font-size: 13px"),
         "{captured_default}"
     );
+    assert!(
+        captured_default.contains("--font-weight-normal: 400 !important;"),
+        "{captured_default}"
+    );
+    assert!(
+        captured_default.contains("--agy-gsf-italic: italic !important;"),
+        "{captured_default}"
+    );
+    assert!(
+        captured_default.contains("font-variation-settings: normal !important;"),
+        "{captured_default}"
+    );
 
     // 7. Custom [font] (family, mono_family, "15px" size) injects expected CSS variables & scale.
     let desktop_font_custom = scratch_dir.join(format!("mock-desktop-{id}-font-custom.exe"));

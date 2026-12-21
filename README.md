@@ -173,7 +173,7 @@ size = "13px"
 
 1. **临时回环端口启动**：启动器先预留一个本地回环端口，以 `--inspect-brk=127.0.0.1:<port>` 参数拉起 `Antigravity.exe`，让 Electron 主进程在入口处短暂暂停。
 2. **一次性注入并立即关闭调试器**：启动器通过本地回环 `/json/list` 与 WebSocket 连接到主进程，在入口断点处注册 `app.on("web-contents-created", ...)` 监听，随即调用 `Debugger.resume` 放行启动，并在 Electron 内部调度 `inspector.close()` 立即关闭调试端口。整个过程**不修改任何安装文件、不落盘临时脚本、不注入额外环境变量、也不遗留常驻调试端口**。
-3. **精准作用域与样式覆盖**：钩子仅针对 Antigravity 本地主界面（非 `webview`、`session.defaultSession`、且 URL 位于 `127.0.0.1` / `localhost` / `[::1]`）调用 `webContents.insertCSS(css, { cssOrigin: "user" })`，不影响内置浏览器标签页或隔离的 MCP 视图。注入的 `!important` 用户样式会覆盖 `--font-sans`、`--default-font-family`、`--vscode-font-family`、`--sdk-font-family`、`--font-mono`、`--default-mono-font-family`、`--editor-font-family`、`--vscode-editor-font-family`、`--sdk-font-family-mono` 以及 `--app-font-scale`（`size / 14`）和 `--font-size`，并在页面导航或重载时自动重新应用、清理旧样式键，同时覆盖同会话内新打开的窗口。
+3. **精准作用域与样式覆盖**：钩子仅针对 Antigravity 本地主界面（非 `webview`、`session.defaultSession`、且 URL 位于 `127.0.0.1` / `localhost` / `[::1]`）调用 `webContents.insertCSS(css, { cssOrigin: "user" })`，不影响内置浏览器标签页或隔离的 MCP 视图。注入的 `!important` 用户样式会覆盖 `--font-sans`、`--default-font-family`、`--vscode-font-family`、`--sdk-font-family`、`--font-mono`、`--default-mono-font-family`、`--editor-font-family`、`--vscode-editor-font-family`、`--sdk-font-family-mono` 以及 `--app-font-scale`（`size / 14`）和 `--font-size`，同时重置 Antigravity 默认 `body[data-agy-font="google-sans"]` 的字重偏移（恢复标准 `300`–`900`）、可变字体轴（`font-variation-settings`）与斜体样式（`--agy-gsf-italic`），并在页面导航或重载时自动重新应用、清理旧样式键，同时覆盖同会话内新打开的窗口。
 
 当 `[font].enabled = false` 时，启动器不会传入 `--inspect-brk` 参数，也不会进行任何 Inspector 通信。
 

@@ -1,4 +1,4 @@
-# Four Core Document & Presentation Archetypes
+# Five Core Document & Presentation Archetypes
 
 Use these blueprints as starting scaffolds. Adapt section titles into **action headlines** (complete claims, never generic nouns like "Background" or "Next Steps").
 
@@ -59,3 +59,22 @@ Use these blueprints as starting scaffolds. Adapt section titles into **action h
 2. **`[Attribution]` Root-Cause Analysis (Controllable vs Uncontrollable)**: Distinguish internal execution/design gaps from external factors—never hide controllable misses behind external noise.
 3. **`[Evidence Peak]` Verified Wins & Reusable Playbook**: 2–3 concrete tactics that worked, backed by data, worth standardizing.
 4. **`[End/Ask]` Next-Cycle Focus (Max 3 Bets) & Escalations**: Explicit stop-doing list, top 3 priorities with owners/dates, and specific blockers needing leadership help.
+
+---
+
+## Archetype 5: Competitive / Deep Technical Teardown & Insight
+- **Goal**: Distill deep reverse engineering, competitive research, or system analysis into actionable engineering decisions without drowning readers in raw logs.
+- **Stack**: `First Principles + Pyramid/MECE + Counter-Intuitive Findings Hook + Layered Dissection → P0/P1/P2 Roadmap + PREP`
+- **Psychology**: Anchoring, Information Gap (Myth-Busting), Cognitive Load Control, Peak-End Rule.
+
+### Blueprint
+1. **`[Opening/Anchor]` Compact TL;DR + Role-Based Reading Guide**: ≤ 300–400 words (architecture verdict + top 3 takeaways to reuse + top 3 pitfalls/trade-offs), explicit document scope (e.g., static baseline vs dynamic benchmark), and a 3-line role routing guide (Exec / Architect / Ops).
+2. **`[Counter-Intuitive Hook]` High-Confidence Corrections / Myth-Busters**: Group 3–6 findings into ≤ 3 MECE buckets using self-contained *"Common assumption → Verified finding"* framing.
+3. **`[First Principles & Overview]` Core Engineering Tensions + Clean High-Level Diagram**: Frame the irreducible trade-offs upfront, followed by a readable **6–8 node overview diagram** (put 20+ node detailed call graphs in a collapsible callout).
+4. **`[Core Layers]` MECE Subsystem Dissection**: Map chapters 1:1 to the core tensions; keep narrative sentences focused on mechanism and push raw offsets, bitmasks, and raw dumps into tables/collapsible blocks/appendices.
+5. **`[Evidence Peak]` Adversarial / Capability Matrix with 1:1 Disposition**: Pair every discovered blind spot or competitor gap with an explicit **Self-Dev Disposition** column (P0 / P1 / P1 Spike / Behavior-Engine Fallback / Accepted Residual Risk) so no gap is silently dropped.
+6. **`[End/Action]` Rule-of-Three Engineering Roadmap (P0 / P1 / P2)**:
+   - **P0**: Complete foundational stack to reuse (including data-plane prerequisites and environment caveats).
+   - **P1**: Verified hardening + clearly labeled **PoC Spikes** with explicit side-effect guardrails (never invent unbenchmarked numbers—mark `[TBD: verify]`).
+   - **P2**: Secondary surfaces and operational governance evolution.
+7. **`[Honesty Boundary]` Artifact Identity Table + Consolidated `UNCONFIRMED` Registry**: Exact versions/hashes plus a numbered `#1..#N` list of unverified runtime boundaries cross-referenced consistently from the body.

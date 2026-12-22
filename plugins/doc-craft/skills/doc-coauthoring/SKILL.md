@@ -128,7 +128,9 @@ Based on the curated list, ask if anything critical is still missing from this s
 Replace the section's placeholder in the document using a targeted edit, following micro-expression discipline:
 - Group sibling arguments into **MECE buckets** (converge toward 3 pillars where natural).
 - Structure key arguments with **PREP** (claim → rationale → concrete data/example → takeaway).
-- Never invent numbers or benchmarks; mark unverified data explicitly as `[TBD: verify — <detail>]`.
+- **Separate narrative from forensic anchors**: State the engineering mechanism and decision impact in clean prose; place dense raw offsets, hex bitmasks, large tables, and 20+ node diagrams into trailing anchor notes, collapsible callouts, or linked appendices.
+- **Cap first-screen TL;DR density**: Keep executive summaries scannable (≤ 300–400 words / ≤ 3 buckets); add a 3-line role-based reading guide for documents exceeding ~300 lines.
+- **Never invent numbers or targets**: Both factual claims and proposed acceptance criteria/SLOs require real baselines; mark unverified data or unbenchmarked targets as `[TBD: verify — <detail>]`, and flag unproven engineering fixes as PoC Spikes with side-effect guardrails.
 
 Share a clickable link to the updated file and ask the user to review it.
 
@@ -145,9 +147,9 @@ Confirm when the section is locked, then move to the next section.
 ### Near Completion & Full Pass
 
 Once 80%+ of sections are complete (and again after all sections are drafted), re-read the entire document end-to-end and report back on:
-- Flow, conclusion-first anchoring, and consistency across sections
-- Redundancies, contradictions, or remaining `[TBD: verify]` placeholders
-- Generic filler or sentences that do not carry weight
+- Flow, conclusion-first anchoring, terminology consistency (no acronym collisions), and consistency across sections
+- Redundancies, scope overreach (claims exceeding verified static/dynamic evidence), diagnosis-to-prescription parity, or remaining `[TBD: verify]` placeholders
+- Generic filler, bloated first-screen TL;DRs, or prose choked by inline forensic offsets
 
 Ask whether the user wants any further adjustments or is ready for Stage 3.
 

@@ -21,6 +21,6 @@ You are evaluating a document cold, with zero prior conversation context. Your j
 Return a concise, structured report with four sections:
 
 1. **Question-by-Question Test**: For each question, state `[Answered Clearly | Partially Answered | Missing/Ambiguous]`, give the answer found in the text, and cite the exact gap if incomplete.
-2. **Hidden Assumptions & Jargon**: List background knowledge, internal systems, or acronyms the document assumes the reader already knows.
-3. **Contradictions & Weak Claims**: Point out conflicting numbers/statements, unsupported assertions, or buried conclusions.
+2. **Hidden Assumptions, Jargon & Acronym Collisions**: List background knowledge, internal systems, undefined acronyms, or any abbreviation reused with two conflicting meanings.
+3. **Contradictions, Scope Overreach & Weak Claims**: Point out conflicting numbers/statements, claims that overreach static/dynamic evidence boundaries, unsupported acceptance criteria, or buried conclusions.
 4. **Top 3 Highest-Impact Fixes**: Concrete edits that would most improve cold-reader comprehension.

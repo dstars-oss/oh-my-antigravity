@@ -45,11 +45,13 @@ Build the outline by selecting components across all four orthogonal layers:
   2. **Strategy / Architecture / Tech Review** → *Golden Circle* (`Why` business goals & constraints → `How` option comparison & recommended architecture → `What` validation evidence & rollout milestones).
   3. **Change / Breakthrough / Vision** → *Sparkline* (alternate *What is* vs *What could be* to build contrast, ending on *New Bliss* + next action).
   4. **Retrospective / Progress Sync** → *Variance & Attribution* (RAG status vs target → controllable vs uncontrollable root causes → verified playbook → focused next-cycle actions).
+  5. **Competitive / Deep Technical Teardown** → *First Principles → Layered Dissection → Gap-to-Disposition Matrix → P0/P1/P2 Action Roadmap* (with explicit static/dynamic `UNCONFIRMED` boundary registry).
 
 ### Layer 4 — Micro Expression (Always On)
 - **Rule of Three**: Converge top-level pillars and key takeaways to 3 crisp points.
 - **PREP** per section/slide: `Point` (governing claim) → `Reason` (why it holds) → `Example/Evidence` (metric, benchmark, incident) → `Point` (restate takeaway or decision implication).
-- **Evidence Traceability**: Every claim must link to concrete data or facts. Mark missing proof explicitly as `[TBD: verify — <what metric/source is needed>]`.
+- **Evidence Traceability**: Every claim—and every proposed acceptance target or threshold—must link to concrete data or facts. Mark missing proof or unbenchmarked targets explicitly as `[TBD: verify — <what metric/source is needed>]`.
+- **First-Screen Budget & Anchor Separation**: Keep the opening TL;DR scannable (≤ 300–400 words / ≤ 3 buckets) and add a 3-line role-based reading guide for long docs (> 300 lines). Keep raw reverse-engineering offsets, hex masks, and 20+ node diagrams in tables, collapsible blocks, or appendices rather than burying main narrative sentences.
 
 ## Step 3: Deliver the Architecture Blueprint
 

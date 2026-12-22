@@ -21,18 +21,20 @@ First verify whether Pyramid/persuasive restructuring actually fits the document
 
 Choose the requested operations—or run the full diagnostic suite by default:
 
-1. **Buried-Lede Test (`buried-lede`)**:
+1. **Buried-Lede & First-Screen Budget Test (`buried-lede`)**:
    - Locate where the actual core conclusion or Ask first appears.
-   - Quote the buried sentence and propose a crisp 2–3 sentence **Top-of-Doc Verdict + Ask** (SCQA or CSA).
-2. **MECE & Hierarchy Audit (`mece-audit`)**:
+   - Check whether the opening TL;DR has bloated into a "mini full document" (> 400 words or > 3–4 buckets of dense jargon). Propose a crisp 2–3 sentence **Top-of-Doc Verdict + Ask** (and a 3-line role guide for long reports).
+2. **MECE, Hierarchy & Parity Audit (`mece-audit`)**:
    - Check headings and sibling bullets for overlaps, blind spots, or mixed abstraction levels.
    - Flag levels exceeding 4 sibling items and propose a clean **≤3-pillar** grouping.
-3. **So-What & Evidence Pass (`so-what-evidence`)**:
+   - Verify **diagnosis-to-prescription parity**: every major gap or blind spot surfaced in the analysis must map explicitly to a recommendation, Spike, fallback, or accepted residual risk (no silent drops, and never omit foundational prerequisites from P0).
+3. **So-What, Evidence & Guardrail Pass (`so-what-evidence`)**:
    - Challenge every major claim with *"So what? Why does this matter to the decision?"*
-   - Flag vague qualifiers ("faster", "better", "high risk") and unsupported numbers as `[TBD: verify — <missing proof>]`.
-   - Check whether the **Cost of Inaction** (Loss Aversion) and **Rejected Alternatives** are made explicit.
-4. **De-Jargon & Audience Translation (`dejargon`)**:
-   - When the audience is non-technical or cross-functional, translate internal acronyms, implementation minutiae, and metrics into business/user outcomes.
+   - Flag vague qualifiers ("zero overhead", "100% covered"), scope overreach beyond static/dynamic evidence, and unbenchmarked targets/parameters as `[TBD: verify — <missing proof>]`.
+   - Check whether **Cost of Inaction** (Loss Aversion), **Rejected Alternatives**, and **Engineering Side-Effect Guardrails** (deadlocks, false-positive blowups, quota/DB impacts) are addressed honestly.
+4. **De-Jargon, Anchor Hygiene & Audience Translation (`dejargon`)**:
+   - When the audience is non-technical or cross-functional, translate internal acronyms and implementation minutiae into business/user outcomes; catch acronym collisions (one abbreviation carrying two meanings).
+   - Separate narrative from forensic noise: move inline offsets, hex masks, and 20+ node diagrams into tables, collapsible blocks, or appendices, replacing main-body visuals with clean 6–8 node diagrams.
 5. **Adversarial Q&A Stress Test (Optional)**:
    - For high-stakes docs, invoke the bundled `doc-exec-reviewer` sub-agent on the file to surface tough stakeholder objections and Q&A defense points.
 

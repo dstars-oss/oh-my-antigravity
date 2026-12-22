@@ -29,7 +29,9 @@ When writing for executives, PMs, or partner teams:
 - Translate technical metrics into user/business consequences:
   - *p99 latency 1.8s → 240ms* ⇒ "Cuts slow checkout abandonment by ~X% [TBD: verify]".
   - *40% CPU reduction* ⇒ "Delays next cluster scale-up by 2 quarters (~$Y saved)".
-- Move schemas, SQL snippets, and stack traces into an **Appendix**.
+- Move schemas, SQL snippets, raw binary offsets, hex bitmask dumps, and 20+ node diagrams into **collapsible callouts or an Appendix**; keep main-body narrative focused on mechanisms and pair it with a crisp 6–8 node overview diagram.
+- Check for **acronym collisions** (e.g., using `ML` for both *Machine Learning* and *MonitorLevel*) and **TL;DR bloat** (cap first-screen summaries at ≤ 300–400 words / ≤ 3 chunks).
+- Audit recommendations for **diagnosis-to-prescription parity** and **side-effect guardrails**: never fabricate acceptance numbers (`<3%`, `500 ms`) without benchmarks—mark them `[TBD: verify]` and separate proven designs from PoC Spikes.
 
 ## 5. Action-First Email / Slack Template
 

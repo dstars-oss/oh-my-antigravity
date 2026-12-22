@@ -16,9 +16,9 @@ Rather than treating every framework as a mutually exclusive pick, `doc-craft` c
 ## Included Components
 
 ### Skills
-- `doc-architect`: Composes a layered narrative skeleton and single-sentence storyline tailored to audience and decision goal.
-- `doc-coauthoring`: Structured three-stage collaborative drafting workflow (Context Gathering → Iterative Refinement → Fresh Reader Testing), upgraded with layered skeletons and evidence checks.
-- `doc-audit`: Diagnoses and restructures existing drafts (`buried-lede`, `mece-audit`, `so-what-evidence`, `dejargon`, and executive email/one-pager distillation).
+- `doc-architect`: Composes a layered narrative skeleton and single-sentence storyline across 5 core archetypes (Executive Decision, Breakthrough/Change, Tech/RFC Review, Retro/Sync, and Competitive/Deep Technical Teardown).
+- `doc-coauthoring`: Structured three-stage collaborative drafting workflow (Context Gathering → Iterative Refinement → Fresh Reader Testing), upgraded with layered skeletons, narrative/forensic separation, first-screen TL;DR budgets, and evidence checks.
+- `doc-audit`: Diagnoses and restructures existing drafts (`buried-lede`, `mece-audit` + diagnosis-to-prescription parity, `so-what-evidence` + side-effect guardrails, `dejargon` + anchor hygiene, and executive compression).
 - `doc-to-deck`: Converts finalized docs or outlines into time-boxed, one-claim-per-slide storylines, speaker notes, and executive Q&A defense kits (ready for `slidev-sketch` or any slide tool).
 
 ### Subagents

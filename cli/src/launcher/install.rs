@@ -15,7 +15,8 @@ use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MessageBoxW, SW_SHOW
 use windows::core::{HSTRING, Interface, w};
 
 use crate::config::{CONFIG_FILE_NAME, Config, DEFAULT_CONFIG_TEMPLATE};
-use crate::{icon, local_app_data};
+use crate::launcher::icon;
+use crate::local_app_data;
 
 const NAME: &str = "AntigravityPlus";
 const PROGRAM: &str = env!("CARGO_PKG_NAME");

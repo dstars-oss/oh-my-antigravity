@@ -5,10 +5,11 @@ use std::net::Ipv6Addr;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, ensure};
+use clap::ValueEnum;
 use serde::de::{self, Visitor};
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::local_app_data;
+use crate::{local_app_data, user_profile};
 
 pub const CONFIG_FILE_NAME: &str = "config.toml";
 const PROGRAM: &str = env!("CARGO_PKG_NAME");
@@ -21,7 +22,7 @@ const DEFAULT_FONT_SIZE_PX: f64 = 13.0;
 const MIN_FONT_SIZE_PX: f64 = 8.0;
 const MAX_FONT_SIZE_PX: f64 = 48.0;
 
-pub const DEFAULT_CONFIG_TEMPLATE: &str = include_str!("../config.example.toml");
+pub const DEFAULT_CONFIG_TEMPLATE: &str = include_str!("../../config.example.toml");
 
 #[derive(Debug, Clone, PartialEq, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -29,6 +30,7 @@ pub struct Config {
     pub antigravity: AntigravityConfig,
     pub proxy: ProxyConfig,
     pub font: FontConfig,
+    pub deploy: DeployConfig,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
@@ -60,6 +62,140 @@ impl Default for ProxyConfig {
             verify_env: true,
             verify_timeout_ms: DEFAULT_VERIFY_TIMEOUT_MS,
         }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize, ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub enum DeployMode {
+    #[default]
+    Copy,
+    Link,
+}
+
+impl fmt::Display for DeployMode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            DeployMode::Copy => f.write_str("copy"),
+            DeployMode::Link => f.write_str("link"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct DeployConfig {
+    #[serde(deserialize_with = "deserialize_optional_path")]
+    pub source: Option<PathBuf>,
+    pub mode: DeployMode,
+    #[serde(deserialize_with = "deserialize_optional_path")]
+    pub skills_dir: Option<PathBuf>,
+    #[serde(deserialize_with = "deserialize_optional_path")]
+    pub plugins_dir: Option<PathBuf>,
+    pub bridge_gemini_skills: bool,
+    #[serde(deserialize_with = "deserialize_optional_path")]
+    pub gemini_skills_dir: Option<PathBuf>,
+    pub include_skills: Vec<String>,
+    pub exclude_skills: Vec<String>,
+    pub include_plugins: Vec<String>,
+    pub exclude_plugins: Vec<String>,
+    pub prune: bool,
+}
+
+impl Default for DeployConfig {
+    fn default() -> Self {
+        Self {
+            source: None,
+            mode: DeployMode::Copy,
+            skills_dir: None,
+            plugins_dir: None,
+            bridge_gemini_skills: true,
+            gemini_skills_dir: None,
+            include_skills: Vec::new(),
+            exclude_skills: Vec::new(),
+            include_plugins: Vec::new(),
+            exclude_plugins: Vec::new(),
+            prune: false,
+        }
+    }
+}
+
+impl DeployConfig {
+    pub fn validate(&self) -> Result<()> {
+        for (field, names) in [
+            ("include_skills", &self.include_skills),
+            ("exclude_skills", &self.exclude_skills),
+            ("include_plugins", &self.include_plugins),
+            ("exclude_plugins", &self.exclude_plugins),
+        ] {
+            for name in names {
+                let trimmed = name.trim();
+                ensure!(
+                    !trimmed.is_empty()
+                        && trimmed != "."
+                        && trimmed != ".."
+                        && !trimmed.contains(['/', '\\']),
+                    "[deploy].{field} contains invalid entry {name:?}; expected plain directory names."
+                );
+            }
+        }
+        Ok(())
+    }
+
+    pub fn resolve_source(&self, config_path: Option<&Path>) -> Result<Option<PathBuf>> {
+        match self.source.as_deref() {
+            Some(path) => Ok(Some(resolve_config_path(path, config_path)?)),
+            None => Ok(None),
+        }
+    }
+
+    pub fn resolve_skills_dir(&self, config_path: Option<&Path>) -> Result<PathBuf> {
+        match self.skills_dir.as_deref() {
+            Some(path) => resolve_config_path(path, config_path),
+            None => Ok(user_profile()?.join(".agents").join("skills")),
+        }
+    }
+
+    pub fn resolve_plugins_dir(&self, config_path: Option<&Path>) -> Result<PathBuf> {
+        match self.plugins_dir.as_deref() {
+            Some(path) => resolve_config_path(path, config_path),
+            None => Ok(user_profile()?
+                .join(".gemini")
+                .join("config")
+                .join("plugins")),
+        }
+    }
+
+    pub fn resolve_gemini_skills_dir(&self, config_path: Option<&Path>) -> Result<PathBuf> {
+        match self.gemini_skills_dir.as_deref() {
+            Some(path) => resolve_config_path(path, config_path),
+            None => Ok(user_profile()?
+                .join(".gemini")
+                .join("config")
+                .join("skills")),
+        }
+    }
+}
+
+pub fn expand_tilde(path: &Path) -> Result<PathBuf> {
+    let raw = path.to_string_lossy();
+    if raw == "~" {
+        return user_profile();
+    }
+    if let Some(rest) = raw.strip_prefix("~/").or_else(|| raw.strip_prefix("~\\")) {
+        return Ok(user_profile()?.join(rest));
+    }
+    Ok(path.to_path_buf())
+}
+
+pub fn resolve_config_path(path: &Path, config_path: Option<&Path>) -> Result<PathBuf> {
+    let expanded = expand_tilde(path)?;
+    if expanded.is_absolute() {
+        return Ok(std::path::absolute(&expanded)?);
+    }
+    match config_path.and_then(Path::parent) {
+        Some(base) if !base.as_os_str().is_empty() => Ok(std::path::absolute(base.join(expanded))?),
+        _ => Ok(std::path::absolute(expanded)?),
     }
 }
 
@@ -323,6 +459,7 @@ impl Config {
     pub fn validate(&self) -> Result<()> {
         self.proxy.validate()?;
         self.font.validate()?;
+        self.deploy.validate()?;
         Ok(())
     }
 
@@ -333,13 +470,7 @@ impl Config {
             .as_deref()
             .filter(|path| !path.as_os_str().to_string_lossy().trim().is_empty());
         match explicit {
-            Some(path) if path.is_absolute() => Ok(std::path::absolute(path)?),
-            Some(path) => match config_path.and_then(Path::parent) {
-                Some(base) if !base.as_os_str().is_empty() => {
-                    Ok(std::path::absolute(base.join(path))?)
-                }
-                _ => Ok(std::path::absolute(path)?),
-            },
+            Some(path) => resolve_config_path(path, config_path),
             None => Ok(local_app_data()?.join(r"Programs\antigravity\Antigravity.exe")),
         }
     }
@@ -490,8 +621,44 @@ mod tests {
         assert_eq!(parsed.font.effective_mono_family(), "IntelHY");
         assert_eq!(parsed.font.size.px(), 13.0);
         assert_eq!(parsed.font.size.format_px(), "13px");
+        assert_eq!(parsed.deploy.mode, DeployMode::Copy);
+        assert!(parsed.deploy.bridge_gemini_skills);
+        assert!(!parsed.deploy.prune);
 
         assert_eq!(Config::parse("[font]").unwrap(), parsed);
+        assert_eq!(Config::parse("[deploy]").unwrap(), parsed);
+    }
+
+    #[test]
+    fn deploy_config_parses_and_validates_entries() {
+        let parsed = Config::parse(
+            r#"
+[deploy]
+source = "../repo"
+mode = "link"
+skills_dir = "~/.agents/skills"
+plugins_dir = "~/.gemini/config/plugins"
+bridge_gemini_skills = false
+include_skills = ["doc-coauthoring"]
+exclude_plugins = ["draft"]
+prune = true
+"#,
+        )
+        .unwrap();
+        assert_eq!(parsed.deploy.mode, DeployMode::Link);
+        assert!(!parsed.deploy.bridge_gemini_skills);
+        assert!(parsed.deploy.prune);
+        assert_eq!(parsed.deploy.include_skills, vec!["doc-coauthoring"]);
+        assert_eq!(parsed.deploy.exclude_plugins, vec!["draft"]);
+
+        for bad in [
+            "[deploy]\ninclude_skills = [\"../escape\"]\n",
+            "[deploy]\nexclude_skills = [\"a/b\"]\n",
+            "[deploy]\ninclude_plugins = [\"\"]\n",
+            "[deploy]\nunknown = true\n",
+        ] {
+            assert!(Config::parse(bad).is_err(), "expected error for:\n{bad}");
+        }
     }
 
     #[test]
@@ -516,6 +683,7 @@ verify_env = false
         assert!(!partial.proxy.should_verify());
         assert_eq!(partial.antigravity.exe, None);
         assert_eq!(partial.font, FontConfig::default());
+        assert_eq!(partial.deploy, DeployConfig::default());
     }
 
     #[test]
@@ -559,6 +727,7 @@ no_proxy = ["localhost, .internal", " ; ::1 ", "[::1]", "2001:db8::/32", " "]
         assert!(Config::parse("[antigravity]\nunknown = \"x\"").is_err());
         assert!(Config::parse("[proxy]\nunknown = true").is_err());
         assert!(Config::parse("[font]\nunknown = \"x\"").is_err());
+        assert!(Config::parse("[deploy]\nunknown = \"x\"").is_err());
     }
 
     #[test]
@@ -716,24 +885,20 @@ server = "http://user:secret@invalid host"
         let first = dir.join("first.toml");
         let second = dir.join("second.toml");
 
-        // None exist -> built-in defaults
         let fallback = Config::discover_in(&[first.clone(), second.clone()]).unwrap();
         assert_eq!(fallback.path, None);
         assert_eq!(fallback.config, Config::default());
 
-        // Second exists -> uses second
         fs::write(&second, "[proxy]\nserver = \"http://127.0.0.1:2222\"\n").unwrap();
         let from_second = Config::discover_in(&[first.clone(), second.clone()]).unwrap();
         assert_eq!(from_second.path.as_deref(), Some(second.as_path()));
         assert_eq!(from_second.config.proxy.server, "http://127.0.0.1:2222");
 
-        // First also exists -> prefers first
         fs::write(&first, "[proxy]\nserver = \"http://127.0.0.1:1111\"\n").unwrap();
         let from_first = Config::discover_in(&[first.clone(), second.clone()]).unwrap();
         assert_eq!(from_first.path.as_deref(), Some(first.as_path()));
         assert_eq!(from_first.config.proxy.server, "http://127.0.0.1:1111");
 
-        // Explicit missing path fails clearly
         let missing = dir.join("missing.toml");
         let err = Config::discover(Some(&missing)).unwrap_err().to_string();
         assert!(err.contains("not found"));

@@ -2,7 +2,7 @@
 name = "oh-my-antigravity"
 version = "0.1.0"
 edition = "2024"
-description = "Launch Antigravity for Windows using a TOML configuration file."
+description = "Manage, deploy, debug, and launch Antigravity skills, plugins, and desktop configuration on Windows."
 publish = false
 
 [dependencies]
@@ -13,12 +13,17 @@ toml = "0.8"
 windows = { version = "0.62", features = [
     "Wdk_System_Threading",
     "Win32_Foundation",
-    "Win32_System_Kernel",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
     "Win32_System_Com",
     "Win32_System_Diagnostics_Debug",
     "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+    "Win32_System_Kernel",
     "Win32_System_LibraryLoader",
     "Win32_System_RemoteDesktop",
+    "Win32_System_SystemServices",
     "Win32_System_Threading",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",

@@ -1,6 +1,6 @@
 # oh-my-antigravity configuration file
 #
-# Launch discovery order when `--config` is omitted:
+# Discovery order when `--config` is omitted:
 #   1. <oh-my-antigravity.exe directory>\config.toml
 #   2. %LOCALAPPDATA%\oh-my-antigravity\config.toml
 #   3. Built-in defaults
@@ -50,3 +50,36 @@ mono_family = "IntelHY"
 
 # Base UI font size in pixels (8..=48). Accepts a string like "13px" or a number like 13.
 size = "13px"
+
+[deploy]
+# Optional source repository directory containing `skills/` and `plugins/`.
+# Relative paths are resolved relative to the directory containing this file.
+# Omit to auto-detect from the current working directory or executable location.
+# source = "."
+
+# Deployment mode: "copy" (portable files) or "link" (directory junctions for live debugging).
+mode = "copy"
+
+# Target directory for global skills (default: %USERPROFILE%\.agents\skills).
+# skills_dir = '~/.agents/skills'
+
+# Target directory for global plugins (default: %USERPROFILE%\.gemini\config\plugins).
+# plugins_dir = '~/.gemini/config/plugins'
+
+# Maintain directory junctions in %USERPROFILE%\.gemini\config\skills pointing to deployed skills
+# so Antigravity discovers global skills stored under %USERPROFILE%\.agents\skills.
+bridge_gemini_skills = true
+
+# Optional override for the Antigravity global skills bridge directory
+# (default: %USERPROFILE%\.gemini\config\skills).
+# gemini_skills_dir = '~/.gemini/config/skills'
+
+# Optional allow-lists and exclude-lists (by directory name). Empty include lists deploy all items.
+include_skills = []
+exclude_skills = []
+include_plugins = []
+exclude_plugins = []
+
+# Remove previously managed skills/plugins that are no longer selected.
+# Unmanaged user items are never removed.
+prune = false

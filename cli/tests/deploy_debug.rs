@@ -68,7 +68,6 @@ fn deploy_copy_drift_prune_and_protect_unmanaged() {
     let tmp = TempDir::new("copy-flow");
     let repo = tmp.path().join("repo");
     let skills_target = tmp.path().join("user-agents").join("skills");
-    let bridge_target = tmp.path().join("user-gemini").join("skills");
     let plugins_target = tmp.path().join("user-gemini").join("plugins");
 
     write_valid_repo(&repo);
@@ -88,8 +87,6 @@ fn deploy_copy_drift_prune_and_protect_unmanaged() {
         .arg(&repo)
         .args(["--skills-dir"])
         .arg(&skills_target)
-        .args(["--gemini-skills-dir"])
-        .arg(&bridge_target)
         .args(["--plugins-dir"])
         .arg(&plugins_target)
         .output()
@@ -104,15 +101,12 @@ fn deploy_copy_drift_prune_and_protect_unmanaged() {
         .arg(&repo)
         .args(["--skills-dir"])
         .arg(&skills_target)
-        .args(["--gemini-skills-dir"])
-        .arg(&bridge_target)
         .args(["--plugins-dir"])
         .arg(&plugins_target)
         .output()
         .unwrap();
     assert!(deploy.status.success(), "{deploy:?}");
     assert!(skills_target.join("alpha-skill").join("SKILL.md").is_file());
-    assert!(bridge_target.join("alpha-skill").join("SKILL.md").is_file());
     assert!(
         plugins_target
             .join("beta-plugin")
@@ -120,24 +114,19 @@ fn deploy_copy_drift_prune_and_protect_unmanaged() {
             .is_file()
     );
 
-    // Debug reports in-sync and bridge ok, and passes --strict.
+    // Debug reports in-sync and passes --strict.
     let dbg_ok = bin()
         .args(["debug", "--strict", "--source"])
         .arg(&repo)
         .args(["--skills-dir"])
         .arg(&skills_target)
-        .args(["--gemini-skills-dir"])
-        .arg(&bridge_target)
         .args(["--plugins-dir"])
         .arg(&plugins_target)
         .output()
         .unwrap();
     let dbg_ok_out = String::from_utf8_lossy(&dbg_ok.stdout);
     assert!(dbg_ok.status.success(), "{dbg_ok:?}");
-    assert!(
-        dbg_ok_out.contains("copied (in-sync) | bridge: ok"),
-        "{dbg_ok_out}"
-    );
+    assert!(dbg_ok_out.contains("copied (in-sync)"), "{dbg_ok_out}");
     assert!(dbg_ok_out.contains("shuorenhua"), "{dbg_ok_out}");
 
     // Modify source skill -> debug detects drift and --strict fails.
@@ -154,8 +143,6 @@ fn deploy_copy_drift_prune_and_protect_unmanaged() {
         .arg(&repo)
         .args(["--skills-dir"])
         .arg(&skills_target)
-        .args(["--gemini-skills-dir"])
-        .arg(&bridge_target)
         .args(["--plugins-dir"])
         .arg(&plugins_target)
         .output()
@@ -180,8 +167,6 @@ fn deploy_copy_drift_prune_and_protect_unmanaged() {
         .arg(&repo)
         .args(["--skills-dir"])
         .arg(&skills_target)
-        .args(["--gemini-skills-dir"])
-        .arg(&bridge_target)
         .args(["--plugins-dir"])
         .arg(&plugins_target)
         .output()
@@ -200,15 +185,12 @@ fn deploy_copy_drift_prune_and_protect_unmanaged() {
         .arg(&repo)
         .args(["--skills-dir"])
         .arg(&skills_target)
-        .args(["--gemini-skills-dir"])
-        .arg(&bridge_target)
         .args(["--plugins-dir"])
         .arg(&plugins_target)
         .output()
         .unwrap();
     assert!(pruned.status.success(), "{pruned:?}");
     assert!(!skills_target.join("alpha-skill").exists());
-    assert!(!bridge_target.join("alpha-skill").exists());
     assert!(unmanaged_skill.join("SKILL.md").is_file());
     assert!(unmanaged_plugin.join("plugin.json").is_file());
 }
@@ -218,7 +200,6 @@ fn deploy_link_mode_and_clean_preserve_source_files() {
     let tmp = TempDir::new("link-flow");
     let repo = tmp.path().join("repo");
     let skills_target = tmp.path().join("skills");
-    let bridge_target = tmp.path().join("gemini-skills");
     let plugins_target = tmp.path().join("plugins");
 
     write_valid_repo(&repo);
@@ -228,15 +209,13 @@ fn deploy_link_mode_and_clean_preserve_source_files() {
         .arg(&repo)
         .args(["--skills-dir"])
         .arg(&skills_target)
-        .args(["--gemini-skills-dir"])
-        .arg(&bridge_target)
         .args(["--plugins-dir"])
         .arg(&plugins_target)
         .output()
         .unwrap();
     assert!(deploy.status.success(), "{deploy:?}");
 
-    // Live edit in source is visible immediately through both target and bridge junctions.
+    // Live edit in source is visible immediately through target junction.
     let marker = "# Live Edited Guide\n";
     fs::write(
         repo.join("skills")
@@ -256,24 +235,12 @@ fn deploy_link_mode_and_clean_preserve_source_files() {
         .unwrap(),
         marker
     );
-    assert_eq!(
-        fs::read_to_string(
-            bridge_target
-                .join("alpha-skill")
-                .join("references")
-                .join("guide.md")
-        )
-        .unwrap(),
-        marker
-    );
 
     let dbg = bin()
         .args(["doctor", "--strict", "--source"])
         .arg(&repo)
         .args(["--skills-dir"])
         .arg(&skills_target)
-        .args(["--gemini-skills-dir"])
-        .arg(&bridge_target)
         .args(["--plugins-dir"])
         .arg(&plugins_target)
         .output()
@@ -281,21 +248,17 @@ fn deploy_link_mode_and_clean_preserve_source_files() {
     let dbg_out = String::from_utf8_lossy(&dbg.stdout);
     assert!(dbg.status.success(), "{dbg:?}");
     assert!(dbg_out.contains("linked ->"), "{dbg_out}");
-    assert!(dbg_out.contains("bridge: ok"), "{dbg_out}");
 
     // Clean removes junctions without deleting repository files!
     let clean = bin()
         .args(["deploy", "--clean", "--skills-dir"])
         .arg(&skills_target)
-        .args(["--gemini-skills-dir"])
-        .arg(&bridge_target)
         .args(["--plugins-dir"])
         .arg(&plugins_target)
         .output()
         .unwrap();
     assert!(clean.status.success(), "{clean:?}");
     assert!(!skills_target.join("alpha-skill").exists());
-    assert!(!bridge_target.join("alpha-skill").exists());
     assert!(!plugins_target.join("beta-plugin").exists());
     assert!(
         repo.join("skills")
@@ -341,8 +304,6 @@ fn debug_live_probe_queries_get_all_plugins_rpc() {
         .arg(&repo)
         .args(["--skills-dir"])
         .arg(tmp.path().join("s"))
-        .args(["--gemini-skills-dir"])
-        .arg(tmp.path().join("gs"))
         .args(["--plugins-dir"])
         .arg(tmp.path().join("p"))
         .env("ANTIGRAVITY_CSRF_TOKEN", "test-token")

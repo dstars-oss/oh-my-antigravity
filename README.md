@@ -3,7 +3,7 @@
 以 **Skills** 与 **Plugins** 资产为核心、面向 Windows 的 Antigravity 开箱即用配置仓与配套 CLI 工具：
 
 - **统一维护 Skills / Plugins 资产**：仓库顶层直接对齐 Antigravity 原生目录规范（`skills/`、`plugins/`），克隆仓库即可跨终端复用。
-- **一键部署（`deploy`）**：支持 `copy`（便携分发）与 `link`（Windows 目录联接，修改即热生效）两种模式；默认将 Skills 部署到 `%USERPROFILE%\.agents\skills` 并自动在 `%USERPROFILE%\.gemini\config\skills` 维护桥接联接，Plugins 部署到 `%USERPROFILE%\.gemini\config\plugins`。
+- **一键部署（`deploy`）**：支持 `copy`（便携分发）与 `link`（Windows 目录联接，修改即热生效）两种模式；默认将 Skills 部署到 `%USERPROFILE%\.agents\skills`，Plugins 部署到 `%USERPROFILE%\.gemini\config\plugins`。
 - **调试与巡检（`debug` / `doctor`）**：校验 `SKILL.md` frontmatter、相对路径链接、`plugin.json`（JSONC）字段规范与冲突、检测部署漂移，并在本地 Language Server 运行时支持实时探测 `GetAllPlugins` 状态。
 - **AntigravityPlus 启动器（`launch` / `install`）**：保留完整的进程级代理隔离（`[proxy]`）与一次性 Electron Node Inspector 字体注入（`[font]`）能力，不修改系统代理或 Antigravity 安装文件。
 
@@ -11,17 +11,20 @@
 
 ```text
 oh-my-antigravity/
-├── skills/                     # 独立 Skills 资产（每个子目录包含 SKILL.md）
-│   └── doc-coauthoring/
-│       └── SKILL.md            # 结构化三阶段文档共创工作流（Antigravity 适配版）
-├── plugins/                    # Plugins 资产包（每个子目录包含 plugin.json，当前预留）
+├── skills/                     # 独立 Skills 资产（每个子目录包含 SKILL.md，当前预留）
+├── plugins/                    # Plugins 资产包（每个子目录包含 plugin.json）
+│   └── doc-craft/              # 结构化文档与演示汇报插件包（含 4 个 Skills + 2 个 Subagents + 极简 Rules）
+│       ├── plugin.json
+│       ├── rules/AGENTS.md
+│       ├── agents/             # doc-fresh-reader / doc-exec-reviewer
+│       └── skills/             # doc-architect / doc-coauthoring / doc-audit / doc-to-deck
 ├── cli/                        # Rust CLI 与 Windows 启动器
 │   ├── Cargo.toml
 │   ├── src/
 │   │   ├── main.rs             # CLI 入口（deploy / debug / launch / install）
 │   │   ├── config.rs           # 分段式 TOML 配置（[antigravity]/[proxy]/[font]/[deploy]）
 │   │   ├── assets.rs           # skills/ 与 plugins/ 扫描、解析与静态校验
-│   │   ├── deploy.rs           # 一键部署引擎（copy / link / 桥接 / 托管清单）
+│   │   ├── deploy.rs           # 一键部署引擎（copy / link / 托管清单）
 │   │   ├── debug.rs            # 规范校验、漂移检测与 GetAllPlugins 实时探测
 │   │   ├── json.rs             # 轻量 JSON / JSONC 解析
 │   │   └── launcher/           # Windows 桌面启动器（代理隔离、字体注入、快捷方式）
@@ -34,13 +37,13 @@ oh-my-antigravity/
 
 ### Skills
 
-| 目录 | 名称 | 说明 |
-| :--- | :--- | :--- |
-| [skills/doc-coauthoring](skills/doc-coauthoring/SKILL.md) | `doc-coauthoring` | 三阶段文档共创工作流（Context Gathering → Refinement & Structure → Fresh Sub-Agent Reader Testing），已裁剪并适配为 Antigravity 原生工具与子代理流程 |
+当前留空（原独立 `doc-coauthoring` 已升级并迁入 `plugins/doc-craft`）。新增独立技能时在 `skills/<skill-dir>/` 下创建 `SKILL.md`。
 
 ### Plugins
 
-当前留空，新增插件时直接在 `plugins/<plugin-dir>/` 下创建 `plugin.json` 及所需组件目录（`skills/`、`agents/`、`rules/AGENTS.md`、`hooks.json`、`mcp_config.json`）。
+| 目录 | 名称 | 组件 | 说明 |
+| :--- | :--- | :--- | :--- |
+| [plugins/doc-craft](plugins/doc-craft/README.md) | `doc-craft` | Skills: `doc-architect`, `doc-coauthoring`, `doc-audit`, `doc-to-deck`<br>Agents: `doc-fresh-reader`, `doc-exec-reviewer`<br>Rules: `rules/AGENTS.md` | 文档与演示汇报全链路插件：四层叙事骨架设计、三阶段文档共创、存量草稿金字塔审计重构、时间控页的逐页演讲脚本转译 |
 
 ## 环境要求
 
@@ -73,8 +76,7 @@ cargo build --manifest-path cli/Cargo.toml --release --locked
 ```
 
 默认部署目标：
-- **Skills 实体/联接目录**：`%USERPROFILE%\.agents\skills\<name>`
-- **Antigravity 全局 Skills 桥接**：`%USERPROFILE%\.gemini\config\skills\<name>`（自动创建目录联接，确保 Antigravity 自动发现，可通过 `--no-bridge` 关闭）
+- **Skills 目录**：`%USERPROFILE%\.agents\skills\<name>`
 - **Plugins 目录**：`%USERPROFILE%\.gemini\config\plugins\<name>`
 
 > **安全边界**：`deploy` 会在目标目录写入 `.oh-my-antigravity-managed.toml` 记录托管条目。更新、清理（`--clean`）或裁剪（`--prune`）时**只会操作自身托管的条目**，绝不覆盖或删除你手工安装的 Skill/Plugin（如 `shuorenhua`、`obsidian` 等），也**不会修改 `~/.gemini/config/config.json`**。
@@ -100,7 +102,7 @@ cargo build --manifest-path cli/Cargo.toml --release --locked
 .\cli\target\release\oh-my-antigravity.exe debug --only plugins
 
 # 仅操作指定资产
-.\cli\target\release\oh-my-antigravity.exe deploy --name doc-coauthoring --mode link
+.\cli\target\release\oh-my-antigravity.exe deploy --name doc-craft --mode link
 
 # 同步并清理已从仓库移除的托管条目
 .\cli\target\release\oh-my-antigravity.exe deploy --prune
@@ -139,7 +141,7 @@ cargo build --manifest-path cli/Cargo.toml --release --locked
 | `[antigravity]` | 自定义 `Antigravity.exe` 路径（`exe`） |
 | `[proxy]` | 进程级代理开关（`enabled`）、地址（`server`）、绕过列表（`no_proxy`）、环境变量注入与 `language_server.exe` 校验 |
 | `[font]` | Electron Inspector 一次性注入 UI 字体（`family`）、等宽字体（`mono_family`）与基础字号（`size`） |
-| `[deploy]` | 仓库源路径（`source`）、默认模式（`mode = "copy" \| "link"`）、目标目录（`skills_dir` / `plugins_dir` / `gemini_skills_dir`）、桥接开关（`bridge_gemini_skills`）、白名单/黑名单（`include_*` / `exclude_*`）与自动裁剪（`prune`） |
+| `[deploy]` | 仓库源路径（`source`）、默认模式（`mode = "copy" \| "link"`）、目标目录（`skills_dir` / `plugins_dir`）、白名单/黑名单（`include_*` / `exclude_*`）与自动裁剪（`prune`） |
 
 ## 命令行参考
 
@@ -148,11 +150,9 @@ oh-my-antigravity [-c|--config <PATH>] [--dry-run]
 oh-my-antigravity launch [-c|--config <PATH>] [--dry-run]
 oh-my-antigravity install [-c|--config <PATH>] [--output-dir <DIRECTORY>] [--dry-run]
 oh-my-antigravity deploy [--source <DIR>] [--mode copy|link] [--skills-dir <DIR>]
-                         [--plugins-dir <DIR>] [--gemini-skills-dir <DIR>] [--no-bridge]
-                         [--only skills|plugins] [--name <NAME>]... [--prune] [--clean]
-                         [--force] [-c|--config <PATH>] [--dry-run]
+                         [--plugins-dir <DIR>] [--only skills|plugins] [--name <NAME>]...
+                         [--prune] [--clean] [--force] [-c|--config <PATH>] [--dry-run]
 oh-my-antigravity debug|doctor [--source <DIR>] [--skills-dir <DIR>] [--plugins-dir <DIR>]
-                               [--gemini-skills-dir <DIR>] [--no-bridge]
                                [--only skills|plugins] [--name <NAME>]...
                                [--live] [--ls-address <HOST:PORT>] [--strict]
                                [-c|--config <PATH>]

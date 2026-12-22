@@ -29,8 +29,6 @@ pub struct DeployOptions {
     pub mode: Option<DeployMode>,
     pub skills_dir: Option<PathBuf>,
     pub plugins_dir: Option<PathBuf>,
-    pub gemini_skills_dir: Option<PathBuf>,
-    pub no_bridge: bool,
     pub only: Option<AssetKind>,
     pub names: Vec<String>,
     pub prune: bool,
@@ -44,7 +42,6 @@ pub struct ResolvedTargets {
     pub mode: DeployMode,
     pub skills_dir: PathBuf,
     pub plugins_dir: PathBuf,
-    pub gemini_skills_dir: Option<PathBuf>,
     pub prune: bool,
 }
 
@@ -64,8 +61,6 @@ fn default_manifest_version() -> u32 {
 pub struct ManagedEntry {
     pub mode: DeployMode,
     pub source: String,
-    #[serde(default)]
-    pub bridged: bool,
 }
 
 impl ManagedManifest {
@@ -107,8 +102,6 @@ pub struct TargetOverrides<'a> {
     pub mode: Option<DeployMode>,
     pub skills_dir: Option<&'a Path>,
     pub plugins_dir: Option<&'a Path>,
-    pub gemini_skills_dir: Option<&'a Path>,
-    pub no_bridge: bool,
     pub prune: bool,
 }
 
@@ -126,26 +119,11 @@ pub fn resolve_targets(
         Some(path) => resolve_config_path(path, None)?,
         None => config.deploy.resolve_plugins_dir(config_path)?,
     };
-    let bridge_enabled = !overrides.no_bridge && config.deploy.bridge_gemini_skills;
-    let gemini_skills_dir = if bridge_enabled {
-        let candidate = match overrides.gemini_skills_dir {
-            Some(path) => resolve_config_path(path, None)?,
-            None => config.deploy.resolve_gemini_skills_dir(config_path)?,
-        };
-        if paths_equivalent(&candidate, &skills_dir) {
-            None
-        } else {
-            Some(candidate)
-        }
-    } else {
-        None
-    };
 
     Ok(ResolvedTargets {
         mode,
         skills_dir,
         plugins_dir,
-        gemini_skills_dir,
         prune: overrides.prune || config.deploy.prune,
     })
 }
@@ -159,8 +137,6 @@ pub fn run(opts: DeployOptions) -> Result<()> {
             mode: opts.mode,
             skills_dir: opts.skills_dir.as_deref(),
             plugins_dir: opts.plugins_dir.as_deref(),
-            gemini_skills_dir: opts.gemini_skills_dir.as_deref(),
-            no_bridge: opts.no_bridge,
             prune: opts.prune,
         },
     )?;
@@ -186,9 +162,6 @@ pub fn run(opts: DeployOptions) -> Result<()> {
     println!("Mode: {}", targets.mode);
     if filter.wants_skills() {
         println!("Skills target: {}", targets.skills_dir.display());
-        if let Some(bridge) = &targets.gemini_skills_dir {
-            println!("Antigravity skills bridge: {}", bridge.display());
-        }
     }
     if filter.wants_plugins() {
         println!("Plugins target: {}", targets.plugins_dir.display());
@@ -207,24 +180,6 @@ pub fn run(opts: DeployOptions) -> Result<()> {
             let is_managed = manifest.entries.contains_key(&skill.dir_name);
             ensure_writable_target(&dest, is_managed, opts.force, "skill", &skill.dir_name)?;
 
-            let bridge_dest = targets
-                .gemini_skills_dir
-                .as_ref()
-                .map(|dir| dir.join(&skill.dir_name));
-            let bridge_target = match targets.mode {
-                DeployMode::Copy => dest.clone(),
-                DeployMode::Link => skill.path.clone(),
-            };
-            if let Some(bridge_path) = &bridge_dest {
-                ensure_writable_bridge(
-                    bridge_path,
-                    &bridge_target,
-                    is_managed,
-                    opts.force,
-                    &skill.dir_name,
-                )?;
-            }
-
             if opts.dry_run {
                 println!(
                     "[dry-run] skill `{}`: {} {} -> {}",
@@ -233,31 +188,14 @@ pub fn run(opts: DeployOptions) -> Result<()> {
                     skill.path.display(),
                     dest.display()
                 );
-                if let Some(bridge_path) = &bridge_dest {
-                    println!(
-                        "[dry-run] bridge `{}`: junction {} -> {}",
-                        skill.dir_name,
-                        bridge_path.display(),
-                        bridge_target.display()
-                    );
-                }
             } else {
                 fs::create_dir_all(&targets.skills_dir)?;
                 install_directory_entry(&skill.path, &dest, targets.mode)?;
-                let mut bridged = false;
-                if let Some(bridge_path) = &bridge_dest {
-                    if let Some(parent) = bridge_path.parent() {
-                        fs::create_dir_all(parent)?;
-                    }
-                    install_directory_entry(&bridge_target, bridge_path, DeployMode::Link)?;
-                    bridged = true;
-                }
                 manifest.entries.insert(
                     skill.dir_name.clone(),
                     ManagedEntry {
                         mode: targets.mode,
                         source: normalize_display_path(&skill.path),
-                        bridged,
                     },
                 );
                 println!(
@@ -266,13 +204,6 @@ pub fn run(opts: DeployOptions) -> Result<()> {
                     targets.mode,
                     dest.display()
                 );
-                if let Some(bridge_path) = &bridge_dest {
-                    println!(
-                        "  Bridged -> {} -> {}",
-                        bridge_path.display(),
-                        bridge_target.display()
-                    );
-                }
             }
             deployed_skills += 1;
         }
@@ -290,23 +221,11 @@ pub fn run(opts: DeployOptions) -> Result<()> {
                 .cloned()
                 .collect();
             for name in stale {
-                let entry = manifest.entries.get(&name).cloned();
                 let dest = targets.skills_dir.join(&name);
-                let bridge_path = targets
-                    .gemini_skills_dir
-                    .as_ref()
-                    .filter(|_| entry.as_ref().is_some_and(|e| e.bridged))
-                    .map(|dir| dir.join(&name));
                 if opts.dry_run {
                     println!("[dry-run] prune skill `{name}`: {}", dest.display());
-                    if let Some(bridge) = &bridge_path {
-                        println!("[dry-run] prune bridge `{name}`: {}", bridge.display());
-                    }
                 } else {
                     remove_managed_entry(&dest)?;
-                    if let Some(bridge) = &bridge_path {
-                        remove_managed_entry(bridge)?;
-                    }
                     manifest.entries.remove(&name);
                     println!("Pruned managed skill `{name}`.");
                 }
@@ -342,7 +261,6 @@ pub fn run(opts: DeployOptions) -> Result<()> {
                     ManagedEntry {
                         mode: targets.mode,
                         source: normalize_display_path(&plugin.path),
-                        bridged: false,
                     },
                 );
                 println!(
@@ -414,26 +332,14 @@ fn run_clean(
             .cloned()
             .collect();
         for name in to_remove {
-            let entry = manifest.entries.get(&name).cloned();
             let dest = targets.skills_dir.join(&name);
-            let bridge_path = targets
-                .gemini_skills_dir
-                .as_ref()
-                .filter(|_| entry.as_ref().is_some_and(|e| e.bridged))
-                .map(|dir| dir.join(&name));
             if dry_run {
                 println!(
                     "[dry-run] remove managed skill `{name}`: {}",
                     dest.display()
                 );
-                if let Some(bridge) = &bridge_path {
-                    println!("[dry-run] remove bridge `{name}`: {}", bridge.display());
-                }
             } else {
                 remove_managed_entry(&dest)?;
-                if let Some(bridge) = &bridge_path {
-                    remove_managed_entry(bridge)?;
-                }
                 manifest.entries.remove(&name);
                 println!("Removed managed skill `{name}`.");
             }
@@ -557,29 +463,6 @@ fn ensure_writable_target(
         );
     }
     Ok(())
-}
-
-fn ensure_writable_bridge(
-    bridge_path: &Path,
-    expected_target: &Path,
-    is_managed: bool,
-    force: bool,
-    name: &str,
-) -> Result<()> {
-    if !path_exists_or_reparse(bridge_path) || is_managed || force {
-        return Ok(());
-    }
-    if is_reparse_point(bridge_path)
-        && let Ok(existing_target) = read_junction_target(bridge_path)
-        && paths_equivalent(&existing_target, expected_target)
-    {
-        return Ok(());
-    }
-    bail!(
-        "Antigravity skills bridge `{name}` already exists at {} and is not managed by oh-my-antigravity. \
-         Pass `--force` to overwrite it or `--no-bridge` to skip bridging.",
-        bridge_path.display()
-    );
 }
 
 fn install_directory_entry(source: &Path, dest: &Path, mode: DeployMode) -> Result<()> {

@@ -66,14 +66,6 @@ mode = "copy"
 # Target directory for global plugins (default: %USERPROFILE%\.gemini\config\plugins).
 # plugins_dir = '~/.gemini/config/plugins'
 
-# Maintain directory junctions in %USERPROFILE%\.gemini\config\skills pointing to deployed skills
-# so Antigravity discovers global skills stored under %USERPROFILE%\.agents\skills.
-bridge_gemini_skills = true
-
-# Optional override for the Antigravity global skills bridge directory
-# (default: %USERPROFILE%\.gemini\config\skills).
-# gemini_skills_dir = '~/.gemini/config/skills'
-
 # Optional allow-lists and exclude-lists (by directory name). Empty include lists deploy all items.
 include_skills = []
 exclude_skills = []

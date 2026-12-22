@@ -54,12 +54,6 @@ enum Action {
         /// Override target plugins directory (default: %USERPROFILE%\.gemini\config\plugins).
         #[arg(long, value_name = "DIRECTORY")]
         plugins_dir: Option<PathBuf>,
-        /// Override Antigravity global skills bridge directory (default: %USERPROFILE%\.gemini\config\skills).
-        #[arg(long, value_name = "DIRECTORY")]
-        gemini_skills_dir: Option<PathBuf>,
-        /// Skip creating Antigravity global skills bridge junctions in ~/.gemini/config/skills.
-        #[arg(long)]
-        no_bridge: bool,
         /// Deploy only skills or only plugins.
         #[arg(long, value_enum)]
         only: Option<AssetKind>,
@@ -88,12 +82,6 @@ enum Action {
         /// Override target plugins directory (default: %USERPROFILE%\.gemini\config\plugins).
         #[arg(long, value_name = "DIRECTORY")]
         plugins_dir: Option<PathBuf>,
-        /// Override Antigravity global skills bridge directory (default: %USERPROFILE%\.gemini\config\skills).
-        #[arg(long, value_name = "DIRECTORY")]
-        gemini_skills_dir: Option<PathBuf>,
-        /// Skip checking Antigravity global skills bridge junctions.
-        #[arg(long)]
-        no_bridge: bool,
         /// Inspect only skills or only plugins.
         #[arg(long, value_enum)]
         only: Option<AssetKind>,
@@ -137,8 +125,6 @@ fn main() -> ExitCode {
             mode,
             skills_dir,
             plugins_dir,
-            gemini_skills_dir,
-            no_bridge,
             only,
             names,
             prune,
@@ -150,8 +136,6 @@ fn main() -> ExitCode {
             mode,
             skills_dir,
             plugins_dir,
-            gemini_skills_dir,
-            no_bridge,
             only,
             names,
             prune,
@@ -163,8 +147,6 @@ fn main() -> ExitCode {
             source,
             skills_dir,
             plugins_dir,
-            gemini_skills_dir,
-            no_bridge,
             only,
             names,
             live,
@@ -175,8 +157,6 @@ fn main() -> ExitCode {
             source,
             skills_dir,
             plugins_dir,
-            gemini_skills_dir,
-            no_bridge,
             only,
             names,
             live,
@@ -313,6 +293,14 @@ mod tests {
                 "--proxy",
                 "http://127.0.0.1:7897",
             ],
+            vec!["oh-my-antigravity", "deploy", "--no-bridge"],
+            vec![
+                "oh-my-antigravity",
+                "deploy",
+                "--gemini-skills-dir",
+                "skills",
+            ],
+            vec!["oh-my-antigravity", "debug", "--no-bridge"],
         ] {
             assert!(
                 Cli::try_parse_from(&args).is_err(),

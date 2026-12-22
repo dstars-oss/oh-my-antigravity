@@ -4,8 +4,8 @@ description: >-
   Guide users through a structured three-stage workflow for co-authoring
   documentation, proposals, technical specs, decision docs, PRDs, or RFCs.
   Use when the user wants to draft or refine substantial structured documents
-  through context gathering, iterative section-by-section drafting, and fresh
-  reader testing.
+  through context gathering, layered iterative section-by-section drafting, and
+  fresh reader testing.
 ---
 
 # Doc Co-Authoring Workflow
@@ -23,8 +23,8 @@ This skill provides a structured workflow for collaborative document creation. A
 Offer the user a structured workflow for co-authoring the document and briefly explain the three stages:
 
 1. **Context Gathering**: User shares relevant background while you ask targeted clarifying questions
-2. **Refinement & Structure**: Iteratively build each section through brainstorming, curation, and surgical edits
-3. **Reader Testing**: Test the finished document with a fresh sub-agent (no prior context) to catch blind spots before others read it
+2. **Refinement & Structure**: Lock a decision-centered skeleton, then iteratively build each section through brainstorming, curation, and surgical edits
+3. **Reader Testing**: Test the finished document with a zero-context fresh sub-agent (`doc-fresh-reader`) to catch blind spots before others read it
 
 Explain that this approach ensures the document stands on its own for human readers and AI assistants alike. Ask whether they want to follow this workflow or prefer to work freeform.
 
@@ -38,11 +38,11 @@ If the user declines, work freeform. If they accept, proceed to Stage 1.
 
 Start by asking for meta-context about the document:
 
-1. What type of document is this? (e.g., technical spec, decision doc, proposal, RFC)
+1. What type of document is this? (e.g., technical spec, decision doc, proposal, RFC, retro)
 2. Who is the primary audience?
-3. What is the desired outcome when someone reads it?
+3. What is the desired outcome / decision (Ask) when someone reads it?
 4. Is there a template, existing style, or target file path to follow?
-5. Are there any hard constraints or deadlines to keep in mind?
+5. Are there any hard constraints, baselines, or deadlines to keep in mind?
 
 Let the user know they can answer in shorthand or dump information however is fastest.
 
@@ -54,7 +54,7 @@ Let the user know they can answer in shorthand or dump information however is fa
 ### Info Dumping
 
 Once initial questions are answered, invite the user to dump all relevant context without worrying about organization:
-- Background on the project or problem
+- Background on the project or problem (and cost of doing nothing)
 - Related discussions, issues, PRs, or reference documents
 - Why alternative approaches were ruled out
 - Team or organizational constraints, past incidents, and stakeholder concerns
@@ -83,23 +83,23 @@ Ask if there is any remaining context to add before moving to Stage 2.
 
 ## Stage 2: Refinement & Structure
 
-**Goal:** Build the document section by section through brainstorming, curation, and targeted edits.
+**Goal:** Lock a persuasive skeleton, then build the document section by section through brainstorming, curation, and targeted edits.
 
 Explain the per-section loop up front:
 1. Clarifying questions for the section
 2. Brainstorming 5–20 candidate points
 3. User curation (keep / remove / combine)
-4. Drafting the section in place
+4. Drafting the section in place (applying PREP, Rule of Three, and evidence traceability)
 5. Iterative refinement via surgical edits
 
 ### Section Ordering & Scaffold
 
-- If the user already has a structure, ask which section to start with—recommend starting with the section that has the most unknowns (usually the core proposal or technical approach) and leaving summary/executive sections for last.
-- If the user does not have a structure yet, propose **3–5 sections** appropriate for the document type and confirm or adjust.
+- If the user already has a structure (or an outline produced by `doc-architect`), ask which section to start with—recommend starting with the section that has the most unknowns (usually the core proposal or technical approach) and leaving summary/executive sections for last.
+- If the user does **not** have a structure yet, compose a decision-centered skeleton using the layered archetypes in [archetypes.md](../doc-architect/references/archetypes.md) (Pyramid/MECE base + scene-matched macro arc + clear Opening Anchor, Evidence Peak, and Final Ask) rather than a generic chronological list, then confirm or adjust with the user.
 
 Once the outline is agreed:
 - Confirm where the document should live—either a **workspace Markdown file** (e.g., `docs/technical-spec.md`, `decision-doc.md`) or an **Antigravity Artifact** for standalone drafts.
-- Write the initial scaffold file with all section headings and brief placeholders (e.g., `[To be written]`).
+- Write the initial scaffold file with action-oriented section headings and brief placeholders (e.g., `[To be written]`).
 - Share a clickable link to the file and start on the first section.
 
 ### Per-Section Loop
@@ -125,7 +125,12 @@ If the user gives freeform feedback instead of numbered picks, extract their int
 Based on the curated list, ask if anything critical is still missing from this section.
 
 #### Step 5: Drafting
-Replace the section's placeholder in the document using a targeted edit, then share a clickable link to the updated file and ask the user to review it.
+Replace the section's placeholder in the document using a targeted edit, following micro-expression discipline:
+- Group sibling arguments into **MECE buckets** (converge toward 3 pillars where natural).
+- Structure key arguments with **PREP** (claim → rationale → concrete data/example → takeaway).
+- Never invent numbers or benchmarks; mark unverified data explicitly as `[TBD: verify — <detail>]`.
+
+Share a clickable link to the updated file and ask the user to review it.
 
 On the **first drafted section**, include a short note encouraging the user to describe desired changes in chat rather than editing the file silently, because explicit feedback helps you match their voice and density in subsequent sections.
 
@@ -140,8 +145,8 @@ Confirm when the section is locked, then move to the next section.
 ### Near Completion & Full Pass
 
 Once 80%+ of sections are complete (and again after all sections are drafted), re-read the entire document end-to-end and report back on:
-- Flow and consistency across sections
-- Redundancies or contradictions
+- Flow, conclusion-first anchoring, and consistency across sections
+- Redundancies, contradictions, or remaining `[TBD: verify]` placeholders
 - Generic filler or sentences that do not carry weight
 
 Ask whether the user wants any further adjustments or is ready for Stage 3.
@@ -153,11 +158,8 @@ Ask whether the user wants any further adjustments or is ready for Stage 3.
 ### Primary Approach: Fresh Sub-Agent Testing
 
 1. **Predict Reader Questions:** Generate **5–10 realistic questions** a reader would ask when encountering this document cold.
-2. **Test with a Fresh Sub-Agent:** Launch a fresh read-only sub-agent (with no history from the current conversation), giving it **only** the document path/content and the predicted questions. Ask it to answer each question solely from the document and flag any ambiguity or missing background.
-3. **Run Structural Checks:** Have a fresh sub-agent inspect the document for:
-   - Ambiguous or under-specified claims
-   - Unstated background knowledge the doc assumes the reader already has
-   - Internal contradictions or inconsistencies
+2. **Test with `doc-fresh-reader`:** Invoke the bundled `doc-fresh-reader` sub-agent (or fallback to `research` if unavailable), passing **only** the document path and the predicted questions—never pass prior conversation context.
+3. **Optional Executive Stress Test:** For high-stakes proposals, RFCs, or leadership memos, offer to also run `doc-exec-reviewer` in parallel for buried-lede auditing and adversarial Q&A preparation.
 4. **Report and Fix:** Summarize what the fresh reader answered accurately versus where it struggled or misread intent. Loop back to targeted refinement for any weak sections, then re-test if major edits were made.
 
 ### Fallback: Manual Fresh-Session Testing
@@ -170,10 +172,10 @@ If sub-agent execution is unavailable or the user prefers to test manually, give
 
 Once Reader Testing passes, remind the user to:
 1. Do a final personal read-through (they own the document and its accuracy)
-2. Double-check concrete facts, links, metrics, and technical details
+2. Resolve every remaining `[TBD: verify]` placeholder and verify concrete facts, links, metrics, and technical details
 3. Confirm it achieves the intended impact for the target audience
 
-Ask if they want one last pass or if the document is complete. When complete, suggest keeping detailed supporting material in appendices rather than bloating the main body, and updating the doc as real reader feedback arrives.
+Ask if they want one last pass, want to convert the document into a presentation storyline via `doc-to-deck`, or consider the document complete. When complete, suggest keeping detailed supporting material in appendices rather than bloating the main body.
 
 ## Tips for Effective Guidance
 

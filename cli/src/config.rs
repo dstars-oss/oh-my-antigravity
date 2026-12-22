@@ -92,9 +92,6 @@ pub struct DeployConfig {
     pub skills_dir: Option<PathBuf>,
     #[serde(deserialize_with = "deserialize_optional_path")]
     pub plugins_dir: Option<PathBuf>,
-    pub bridge_gemini_skills: bool,
-    #[serde(deserialize_with = "deserialize_optional_path")]
-    pub gemini_skills_dir: Option<PathBuf>,
     pub include_skills: Vec<String>,
     pub exclude_skills: Vec<String>,
     pub include_plugins: Vec<String>,
@@ -109,8 +106,6 @@ impl Default for DeployConfig {
             mode: DeployMode::Copy,
             skills_dir: None,
             plugins_dir: None,
-            bridge_gemini_skills: true,
-            gemini_skills_dir: None,
             include_skills: Vec::new(),
             exclude_skills: Vec::new(),
             include_plugins: Vec::new(),
@@ -163,16 +158,6 @@ impl DeployConfig {
                 .join(".gemini")
                 .join("config")
                 .join("plugins")),
-        }
-    }
-
-    pub fn resolve_gemini_skills_dir(&self, config_path: Option<&Path>) -> Result<PathBuf> {
-        match self.gemini_skills_dir.as_deref() {
-            Some(path) => resolve_config_path(path, config_path),
-            None => Ok(user_profile()?
-                .join(".gemini")
-                .join("config")
-                .join("skills")),
         }
     }
 }
@@ -622,7 +607,6 @@ mod tests {
         assert_eq!(parsed.font.size.px(), 13.0);
         assert_eq!(parsed.font.size.format_px(), "13px");
         assert_eq!(parsed.deploy.mode, DeployMode::Copy);
-        assert!(parsed.deploy.bridge_gemini_skills);
         assert!(!parsed.deploy.prune);
 
         assert_eq!(Config::parse("[font]").unwrap(), parsed);
@@ -638,7 +622,6 @@ source = "../repo"
 mode = "link"
 skills_dir = "~/.agents/skills"
 plugins_dir = "~/.gemini/config/plugins"
-bridge_gemini_skills = false
 include_skills = ["doc-coauthoring"]
 exclude_plugins = ["draft"]
 prune = true
@@ -646,7 +629,6 @@ prune = true
         )
         .unwrap();
         assert_eq!(parsed.deploy.mode, DeployMode::Link);
-        assert!(!parsed.deploy.bridge_gemini_skills);
         assert!(parsed.deploy.prune);
         assert_eq!(parsed.deploy.include_skills, vec!["doc-coauthoring"]);
         assert_eq!(parsed.deploy.exclude_plugins, vec!["draft"]);

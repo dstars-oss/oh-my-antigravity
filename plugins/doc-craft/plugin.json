@@ -1,0 +1,12 @@
+{
+  "name": "doc-craft",
+  "displayName": "Doc Craft",
+  "version": "1.0.0",
+  "description": "End-to-end document and presentation authoring suite: layered narrative architecture, three-stage co-authoring, executive audit & restructuring, and slide storyline translation.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Design a decision-ready outline for my technical proposal",
+    "Co-author a structured RFC or PRD with fresh-reader testing",
+    "Audit my draft for buried conclusions and convert it to a deck storyline"
+  ]
+}

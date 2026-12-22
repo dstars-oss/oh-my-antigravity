@@ -27,8 +27,6 @@ pub struct DebugOptions {
     pub source: Option<PathBuf>,
     pub skills_dir: Option<PathBuf>,
     pub plugins_dir: Option<PathBuf>,
-    pub gemini_skills_dir: Option<PathBuf>,
-    pub no_bridge: bool,
     pub only: Option<AssetKind>,
     pub names: Vec<String>,
     pub live: bool,
@@ -69,8 +67,6 @@ pub fn run(opts: DebugOptions) -> Result<()> {
         TargetOverrides {
             skills_dir: opts.skills_dir.as_deref(),
             plugins_dir: opts.plugins_dir.as_deref(),
-            gemini_skills_dir: opts.gemini_skills_dir.as_deref(),
-            no_bridge: opts.no_bridge,
             ..TargetOverrides::default()
         },
     )?;
@@ -90,11 +86,6 @@ pub fn run(opts: DebugOptions) -> Result<()> {
     }
     println!("Source: {}", inventory.source_root.display());
     println!("Skills target: {}", targets.skills_dir.display());
-    if let Some(bridge) = &targets.gemini_skills_dir {
-        println!("Antigravity skills bridge: {}", bridge.display());
-    } else {
-        println!("Antigravity skills bridge: disabled");
-    }
     println!("Plugins target: {}", targets.plugins_dir.display());
 
     let mut target_warnings = 0usize;
@@ -122,28 +113,11 @@ pub fn run(opts: DebugOptions) -> Result<()> {
             ) {
                 target_warnings += 1;
             }
-            let bridge_note = match &targets.gemini_skills_dir {
-                Some(bridge_dir) => {
-                    let bridge_path = bridge_dir.join(&skill.dir_name);
-                    let expected = if is_reparse_point(&dest) {
-                        skill.path.as_path()
-                    } else {
-                        dest.as_path()
-                    };
-                    let (note, warn) = inspect_bridge(&bridge_path, expected, &dest);
-                    if warn && !matches!(status, SyncStatus::NotDeployed) {
-                        target_warnings += 1;
-                    }
-                    format!(" | bridge: {note}")
-                }
-                None => String::new(),
-            };
             println!(
-                "  - {} (name: {}) -> {}{}",
+                "  - {} (name: {}) -> {}",
                 skill.dir_name,
                 skill.effective_name(),
                 status.summary(),
-                bridge_note
             );
             if let Some(desc) = &skill.description {
                 println!("    desc: {}", truncate_single_line(desc, 100));
@@ -321,26 +295,6 @@ pub fn inspect_target_sync(source: &Path, dest: &Path, is_managed: bool) -> Resu
         Ok(SyncStatus::CopiedInSync)
     } else {
         Ok(SyncStatus::CopiedDrifted(diff))
-    }
-}
-
-fn inspect_bridge(bridge_path: &Path, expected_target: &Path, dest: &Path) -> (String, bool) {
-    if !path_exists_or_reparse(bridge_path) {
-        return ("missing".to_string(), true);
-    }
-    if is_reparse_point(bridge_path) {
-        match read_junction_target(bridge_path) {
-            Ok(actual) => {
-                if paths_equivalent(&actual, expected_target) || paths_equivalent(&actual, dest) {
-                    ("ok".to_string(), false)
-                } else {
-                    (format!("mismatch -> {}", actual.display()), true)
-                }
-            }
-            Err(_) => ("unreadable link".to_string(), true),
-        }
-    } else {
-        ("not a junction".to_string(), true)
     }
 }
 

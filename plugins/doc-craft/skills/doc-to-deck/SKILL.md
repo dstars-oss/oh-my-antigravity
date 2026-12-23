@@ -9,7 +9,7 @@ description: >-
 
 # Doc-to-Deck: Storyline, Pacing & Speaker Script Translator
 
-Good slides are **not** shrunken documents. This skill decouples *narrative & evidence planning* from *visual rendering*—producing a tight, reviewable slide script that can then be handed directly to `slidev-sketch` (or any presentation tool). See [pacing-and-tags.md](./references/pacing-and-tags.md) for duration budgets, functional tags, and Slidev handoff guidance.
+Good slides are **not** shrunken documents. This skill decouples *narrative & evidence planning* from *visual rendering*—producing a tight, reviewable slide script that can then be handed directly to `slidev-sketch` (or any presentation tool). See [pacing-and-tags.md](./references/pacing-and-tags.md) for duration budgets, density/table caps, functional tags, and Slidev handoff guidance.
 
 ## Step 1: Lock Presentation Parameters
 
@@ -24,14 +24,15 @@ Confirm (or infer and state clearly):
 
 Before writing any slide bodies, produce a **numbered list of slide titles only** and verify:
 - **Horizontal Flow Test**: Reading *only* the titles from Slide 1 to Slide N tells the entire argument coherently without reading a single bullet.
-- **One Claim Per Slide**: Every title is a complete takeaway sentence (action headline), never a lazy topic label ("Architecture", "Metrics", "Summary").
+- **One Claim Per Slide**: Every title is a complete takeaway sentence (short action headline), never a lazy topic label ("Architecture", "Metrics", "Summary").
+- **Anti-Scaffold-Leakage**: Write slide titles and copy in crisp audience/domain language—never put internal methodology labels (`First Principles`, `Cost of Inaction`, `irreducible tensions`, `1:1 parity`, `Stop-Doing`, `MECE`, `PREP`) onto slides.
 - **Strict Slide Budget**: Match the duration budget in [pacing-and-tags.md](./references/pacing-and-tags.md). Excess detail moves to **Appendix / Backup Slides**.
 - **Peak-End Architecture**: Explicitly designate:
-  - Slide 1–2: **Opening Anchor / Hook** (SCQA, CSA, or Cost-of-Inaction contrast)
+  - Slide 1–2: **Opening Anchor / Hook** (SCQA, CSA, or sharp status-quo cost contrast)
   - Mid-to-late slide: **Evidence Peak** (`[Peak]` — the single most memorable proof/contrast)
   - Final main slide: **Concrete Ask** (`[Ask]` — decision, owners, dates)
 
-Ask the user to confirm or tweak the title-only Storyline if the deck is ≥10 slides (or proceed directly if they asked for a full draft in one shot).
+Ask the user to confirm or tweak the title-only Storyline if the deck is ≥ 10 slides (or proceed directly if they asked for a full draft in one shot).
 
 ## Step 3: Expand Into Slide-by-Slide Blueprint
 
@@ -40,16 +41,18 @@ For every slide, output a compact structured block:
 ```markdown
 ### Slide <N> — <Action Title> `[<Functional Tag>]`
 - **Core Message**: <1 sentence — what the audience must believe after this slide>
-- **Visual / Layout Hint**: <e.g., 2-column What-is vs What-could-be, 3-card pillar grid, comparison matrix, single hero metric>
-- **On-Slide Content** (strictly ≤ 35–50 words or 1 visual + 3 short bullets):
+- **Visual / Layout Hint**: <e.g., 2-column What-is vs What-could-be, 3-card pillar grid, compact ≤4-col matrix, single hero metric>
+- **On-Slide Content** (strictly ≤ 35–50 EN words / ≤ 60–80 CJK chars, or 1 visual + 3 short bullets):
   - ...
-- **Evidence / Data**: <Exact figure/source from doc, or `[TBD: verify]`>
-- **Speaker Notes**: <Natural spoken transition + what to say that is NOT printed on the slide>
+- **Evidence / Data**: <Exact figure/source from doc, or `[TBD: verify]` for genuine missing baselines/thresholds>
+- **Speaker Notes**: <Natural spoken transition + nuance that is NOT printed on the slide>
 ```
 
-Apply narrative contrast throughout:
-- Where advocating change, alternate `[Contrast]` slides (*What is* vs *What could be*) to sustain attention.
-- Never dump prose paragraphs onto slides—put detailed narrative in **Speaker Notes** and raw tables/schemas in **Appendix Slides**.
+Enforce slide density and language discipline throughout:
+- **On-Slide Density Cap**: Strictly **`≤ 35–50 English words`** / **`≤ 60–80 CJK chars`** per main slide (or 1 visual + 3 short bullets). Put detailed explanation in **Speaker Notes**.
+- **Slide Table Limit**: Keep on-slide tables to **`≤ 4 columns`** with terse cell labels—never paste prose-stuffed document tables onto slides; move wide comparisons or raw specs to **Appendix Slides**.
+- **Anti-Scaffold-Leakage**: Keep every on-slide headline, label, and bullet in natural audience phrasing rather than framework jargon.
+- **Contrast**: Where advocating change, alternate `[Contrast]` slides (*What is* vs *What could be*) to sustain attention.
 
 ## Step 4: Add Defense & Alignment Kit
 

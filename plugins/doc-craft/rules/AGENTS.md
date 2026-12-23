@@ -1,8 +1,14 @@
 # Doc Craft Guardrails
 
-Apply these rules only when drafting, structuring, auditing, or presenting documents, proposals, specs, memos, or slide decks (do not apply to general coding tasks).
+Apply these rules only when drafting, structuring, auditing, or presenting documents, proposals, specs, memos, RCAs, or slide decks (do not apply to general coding tasks).
 
-- **Route by stage**: Use `doc-architect` to design outlines and storylines, `doc-coauthoring` for collaborative drafting from scratch, `doc-audit` to diagnose or compress existing drafts, and `doc-to-deck` to translate documents into slide scripts.
-- **Lead with the decision**: Put the core conclusion, recommendation, or Ask up front instead of burying it after chronological background.
-- **Never fabricate evidence**: Every concrete claim should trace to a fact, metric, or source; mark missing data explicitly as `[TBD: verify]`.
-- **Respect cognitive load**: Group sibling arguments into MECE buckets (ideally 3) and avoid generic filler.
+- **Route by stage**: Use `doc-architect` for outlines and storylines, `doc-coauthoring` for drafting (Mode A Interactive or Mode B Evidence-to-Doc Synthesis), `doc-audit` to diagnose or compress existing drafts, and `doc-to-deck` to translate documents into slide scripts.
+- **Lead with the decision & obey First-Screen Budget**: Put the core verdict and Ask up front. Keep everything before the first `---` (TL;DR, Ask, scope note, and 3-line role guide) within **≤ 400–450 CJK chars / ≤ 250–300 English words TOTAL**. Never put glossaries or terminology dumps on screen 1 (define briefly inline on first mention or place in an appendix).
+- **Enforce Scannability & Single Source of Truth**:
+  - Group sibling arguments into MECE buckets (target 3, cap 4) and match headings to format (**Action Headlines** for proposals/memos/decks; concise **topic headings + 1-sentence bold Takeaway Lead** for long technical/KB docs).
+  - Keep tables to **max 4–5 columns** and **target ≤ 60–80 CJK chars (~40–50 English words)** per cell (**hard cap 120 CJK chars / ~75 words**); break prose-stuffed tables into a compact index table + structured subsections.
+  - Restrain bold emphasis to **≤ 3–4 bold spans per 1,000 CJK chars (~1–2 anchors per paragraph)**.
+  - Enforce **Single Source of Truth (No-Repeat Rule)**: TL;DR states verdict & Ask; overview/disposition matrices give terse pointers (`gap → decision/tier`); deep dissection and P0/P1/P2 roadmaps are the ONE place mechanisms and steps expand (never duplicate full prescriptions in both a matrix and the roadmap).
+- **Dismantle thinking scaffolds (Anti-Scaffold-Leakage)**: Treat methodology terms (`First Principles`, `Cost of Inaction`, `irreducible tensions`, `1:1 parity`, `Stop-Doing`, `PoC Spike`, `guardrails`, `MECE`, `PREP`) as internal scaffolds only—rewrite them into natural domain language in final prose and eliminate English-to-Chinese calques (e.g., `"三个不可约张力"`, `"不作为代价（Cost of Inaction）"`, `"1:1 映射闭环"`, `"明确不做清单（Stop-Doing）"`).
+- **Evidence tag discipline & `#N` parity**: Never fabricate facts or metrics. Use `[TBD: verify]` **ONLY** for missing current facts, baselines, or unapproved thresholds—never for routine future execution or acceptance steps. Use `UNCONFIRMED` **ONLY** for unclosed static-analysis or external-research boundaries, enforcing 100% bidirectional `#1..#N` citation parity between body references and the consolidated registry (zero orphans).
+- **Delivery hygiene**: Honor the Target Surface (`Obsidian Vault`, `Git Repo Markdown`, or `Standalone External / Cross-Team`). For standalone/external deliverables, include zero local `file:///` paths, zero personal usernames or local-only repo links, and no unsupported platform-specific syntax (e.g., Obsidian callouts/wikilinks in plain Markdown).

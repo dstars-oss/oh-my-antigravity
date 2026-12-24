@@ -505,8 +505,7 @@ fn main() {
     );
 
     // 6. Omitting [font] applies the default UI and code fonts and resumes the child.
-    let default_summary =
-        "Font: HYTangMeiRen, HYTangMeiRen 55W / 13px (scale 0.928571) (mono: IntelHY)";
+    let default_summary = "Font: HYTangMeiRen, HYTangMeiRen 55W (mono: IntelHY)";
     let desktop_font_default = scratch_dir.join(format!("mock-desktop-{id}-font-default.exe"));
     let done_font_default = scratch_dir.join("font-default.done");
     let cfg_font_default = scratch_dir.join("font-default.toml");
@@ -550,11 +549,11 @@ fn main() {
     );
     assert!(captured_default.contains("IntelHY"), "{captured_default}");
     assert!(
-        captured_default.contains("--app-font-scale: 0.928571"),
+        !captured_default.contains("--app-font-scale"),
         "{captured_default}"
     );
     assert!(
-        captured_default.contains("--font-size: 13px"),
+        !captured_default.contains("--font-size"),
         "{captured_default}"
     );
     assert!(
@@ -570,7 +569,7 @@ fn main() {
         "{captured_default}"
     );
 
-    // 7. Custom [font] (family, mono_family, "15px" size) injects expected CSS variables & scale.
+    // 7. Custom [font] (family, mono_family) injects expected CSS variables without font size overrides.
     let desktop_font_custom = scratch_dir.join(format!("mock-desktop-{id}-font-custom.exe"));
     let done_font_custom = scratch_dir.join("font-custom.done");
     let cfg_font_custom = scratch_dir.join("font-custom.toml");
@@ -578,7 +577,7 @@ fn main() {
     fs::write(
         &cfg_font_custom,
         format!(
-            "[antigravity]\nexe = {}\n\n[proxy]\nenabled = false\n\n[font]\nfamily = \"Cascadia Code\"\nmono_family = \"Fira Code\"\nsize = \"15px\"\n",
+            "[antigravity]\nexe = {}\n\n[proxy]\nenabled = false\n\n[font]\nfamily = \"Cascadia Code\"\nmono_family = \"Fira Code\"\n",
             toml_path(&desktop_font_custom),
         ),
     )
@@ -596,8 +595,7 @@ fn main() {
     let font_custom_stdout = String::from_utf8_lossy(&font_custom.stdout);
     assert!(font_custom.status.success(), "{font_custom:?}");
     assert!(
-        font_custom_stdout
-            .contains("Font: Cascadia Code / 15px (scale 1.071429) (mono: Fira Code)"),
+        font_custom_stdout.contains("Font: Cascadia Code (mono: Fira Code)"),
         "{font_custom:?}"
     );
     assert!(
@@ -615,11 +613,11 @@ fn main() {
     );
     assert!(captured_custom.contains("Fira Code"), "{captured_custom}");
     assert!(
-        captured_custom.contains("--app-font-scale: 1.071429"),
+        !captured_custom.contains("--app-font-scale"),
         "{captured_custom}"
     );
     assert!(
-        captured_custom.contains("--font-size: 15px"),
+        !captured_custom.contains("--font-size"),
         "{captured_custom}"
     );
 
@@ -645,7 +643,7 @@ fn main() {
         "--dry-run should not launch the target executable"
     );
 
-    // 9. Error handling: missing --config file, unknown TOML field, invalid [font] size and family.
+    // 9. Error handling: missing --config file, unknown TOML field, removed [font].size, and invalid [font].family.
     let nonexistent_cfg = scratch_dir.join("does-not-exist.toml");
     let missing_file = Command::new(env!("CARGO_BIN_EXE_oh-my-antigravity"))
         .args(["launch", "--config"])
@@ -681,24 +679,24 @@ fn main() {
         "{unknown_field:?}"
     );
 
-    let bad_font_size_cfg = scratch_dir.join("bad-font-size.toml");
+    let removed_font_size_cfg = scratch_dir.join("removed-font-size.toml");
     fs::write(
-        &bad_font_size_cfg,
+        &removed_font_size_cfg,
         format!(
-            "[antigravity]\nexe = {}\n\n[font]\nsize = \"64px\"\n",
+            "[antigravity]\nexe = {}\n\n[font]\nsize = \"13px\"\n",
             toml_path(&desktop_ok),
         ),
     )
     .unwrap();
-    let bad_font_size = Command::new(env!("CARGO_BIN_EXE_oh-my-antigravity"))
+    let removed_font_size = Command::new(env!("CARGO_BIN_EXE_oh-my-antigravity"))
         .args(["launch", "--config"])
-        .arg(&bad_font_size_cfg)
+        .arg(&removed_font_size_cfg)
         .output()
         .unwrap();
-    assert!(!bad_font_size.status.success(), "{bad_font_size:?}");
+    assert!(!removed_font_size.status.success(), "{removed_font_size:?}");
     assert!(
-        String::from_utf8_lossy(&bad_font_size.stderr).contains("48px"),
-        "{bad_font_size:?}"
+        String::from_utf8_lossy(&removed_font_size.stderr).contains("unknown field `size`"),
+        "{removed_font_size:?}"
     );
 
     let bad_font_family_cfg = scratch_dir.join("bad-font-family.toml");

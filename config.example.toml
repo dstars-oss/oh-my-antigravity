@@ -48,9 +48,6 @@ family = "HYTangMeiRen, HYTangMeiRen 55W"
 # Code and monospace text. Omit for IntelHY, or set to "" to inherit `family`.
 mono_family = "IntelHY"
 
-# Base UI font size in pixels (8..=48). Accepts a string like "13px" or a number like 13.
-size = "13px"
-
 [deploy]
 # Optional source repository directory containing `skills/` and `plugins/`.
 # Relative paths are resolved relative to the directory containing this file.

@@ -37,8 +37,9 @@ impl Drop for TempDir {
 
 fn bin() -> Command {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_oh-my-antigravity"));
-    // Isolate from ambient Antigravity LS env vars in the host shell.
-    cmd.env_remove("ANTIGRAVITY_LS_ADDRESS")
+    // Isolate from host config and ambient Antigravity LS env vars in the shell.
+    cmd.env_remove("LOCALAPPDATA")
+        .env_remove("ANTIGRAVITY_LS_ADDRESS")
         .env_remove("ANTIGRAVITY_CSRF_TOKEN");
     cmd
 }

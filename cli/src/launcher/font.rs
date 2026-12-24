@@ -68,8 +68,6 @@ pub fn format_font_stack(raw: &str, fallback: &str) -> String {
 pub fn build_css(font: &FontConfig) -> String {
     let sans = format_font_stack(font.effective_family(), SANS_FALLBACK);
     let mono = format_font_stack(font.effective_mono_family(), MONO_FALLBACK);
-    let scale = font.size.format_scale();
-    let size_px = font.size.format_px();
     format!(
         ":root {{\n\
   --font-sans: {sans} !important;\n\
@@ -81,8 +79,6 @@ pub fn build_css(font: &FontConfig) -> String {
   --editor-font-family: {mono} !important;\n\
   --vscode-editor-font-family: {mono} !important;\n\
   --sdk-font-family-mono: {mono} !important;\n\
-  --app-font-scale: {scale} !important;\n\
-  --font-size: {size_px} !important;\n\
 }}\n\
 html, body, body[data-agy-font] {{\n\
   --font-sans: {sans} !important;\n\
@@ -792,7 +788,7 @@ mod tests {
     }
 
     #[test]
-    fn build_css_contains_expected_variables_and_scale_math() {
+    fn build_css_contains_expected_variables() {
         let cfg = Config::default();
         let css = build_css(&cfg.font);
         assert!(css.contains(r#"--font-sans: "HYTangMeiRen", "HYTangMeiRen 55W", system-ui, -apple-system, "Segoe UI", sans-serif !important;"#));
@@ -812,8 +808,8 @@ mod tests {
         ] {
             assert!(css.contains(&format!(r#"{name}: "IntelHY","#)));
         }
-        assert!(css.contains("--app-font-scale: 0.928571 !important;"));
-        assert!(css.contains("--font-size: 13px !important;"));
+        assert!(!css.contains("--app-font-scale"));
+        assert!(!css.contains("--font-size"));
         assert!(css.contains("html, body, body[data-agy-font]"));
         assert!(css.contains("font-family: var(--font-sans) !important;"));
         assert!(css.contains(r#"body[data-agy-font="google-sans"],"#));
@@ -831,15 +827,13 @@ mod tests {
         assert!(css.contains("font-variant-ligatures: normal !important;"));
         assert!(css.contains(r#"body[data-agy-font="google-sans"] :is(h1, h2, h3, h4, h5, h6)"#));
 
-        let custom = Config::parse(
-            "[font]\nfamily = \"Inter\"\nmono_family = \"Cascadia Code\"\nsize = 14\n",
-        )
-        .unwrap();
+        let custom =
+            Config::parse("[font]\nfamily = \"Inter\"\nmono_family = \"Cascadia Code\"\n").unwrap();
         let custom_css = build_css(&custom.font);
         assert!(custom_css.contains(r#"--font-sans: "Inter""#));
         assert!(custom_css.contains(r#"--font-mono: "Cascadia Code""#));
-        assert!(custom_css.contains("--app-font-scale: 1 !important;"));
-        assert!(custom_css.contains("--font-size: 14px !important;"));
+        assert!(!custom_css.contains("--app-font-scale"));
+        assert!(!custom_css.contains("--font-size"));
     }
 
     #[test]
@@ -1113,8 +1107,8 @@ mod tests {
         let expr = captured_expr.lock().unwrap();
         assert!(expr.contains("HYTangMeiRen 55W"));
         assert!(expr.contains("IntelHY"));
-        assert!(expr.contains("--app-font-scale: 0.928571"));
-        assert!(expr.contains("--font-size: 13px"));
+        assert!(!expr.contains("--app-font-scale"));
+        assert!(!expr.contains("--font-size"));
         assert!(expr.contains("web-contents-created"));
         assert!(expr.contains("session.defaultSession"));
         assert!(expr.contains("insp.close()"));

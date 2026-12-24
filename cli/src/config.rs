@@ -6,7 +6,6 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, ensure};
 use clap::ValueEnum;
-use serde::de::{self, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::{local_app_data, user_profile};
@@ -18,9 +17,6 @@ const DEFAULT_NO_PROXY: [&str; 3] = ["localhost", "127.0.0.1", "::1"];
 const DEFAULT_VERIFY_TIMEOUT_MS: u32 = 15_000;
 const DEFAULT_FONT_FAMILY: &str = "HYTangMeiRen, HYTangMeiRen 55W";
 const DEFAULT_MONO_FONT_FAMILY: &str = "IntelHY";
-const DEFAULT_FONT_SIZE_PX: f64 = 13.0;
-const MIN_FONT_SIZE_PX: f64 = 8.0;
-const MAX_FONT_SIZE_PX: f64 = 48.0;
 
 pub const DEFAULT_CONFIG_TEMPLATE: &str = include_str!("../../config.example.toml");
 
@@ -184,103 +180,13 @@ pub fn resolve_config_path(path: &Path, config_path: Option<&Path>) -> Result<Pa
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct FontSize(f64);
-
-impl Default for FontSize {
-    fn default() -> Self {
-        Self(DEFAULT_FONT_SIZE_PX)
-    }
-}
-
-impl FontSize {
-    pub fn px(self) -> f64 {
-        self.0
-    }
-
-    pub fn scale(self) -> f64 {
-        self.0 / 14.0
-    }
-
-    pub fn format_px(self) -> String {
-        if self.0.fract() == 0.0 {
-            format!("{}px", self.0 as i64)
-        } else {
-            let formatted = format!("{:.4}", self.0);
-            let trimmed = formatted.trim_end_matches('0').trim_end_matches('.');
-            format!("{trimmed}px")
-        }
-    }
-
-    pub fn format_scale(self) -> String {
-        let formatted = format!("{:.6}", self.scale());
-        let trimmed = formatted.trim_end_matches('0').trim_end_matches('.');
-        trimmed.to_string()
-    }
-}
-
-impl<'de> Deserialize<'de> for FontSize {
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        struct FontSizeVisitor;
-
-        impl Visitor<'_> for FontSizeVisitor {
-            type Value = FontSize;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str("a pixel font size such as \"13px\", \"13.5px\", or 13")
-            }
-
-            fn visit_i64<E: de::Error>(self, value: i64) -> std::result::Result<Self::Value, E> {
-                Ok(FontSize(value as f64))
-            }
-
-            fn visit_u64<E: de::Error>(self, value: u64) -> std::result::Result<Self::Value, E> {
-                Ok(FontSize(value as f64))
-            }
-
-            fn visit_f64<E: de::Error>(self, value: f64) -> std::result::Result<Self::Value, E> {
-                if !value.is_finite() {
-                    return Err(E::custom("font size must be a finite number"));
-                }
-                Ok(FontSize(value))
-            }
-
-            fn visit_str<E: de::Error>(self, value: &str) -> std::result::Result<Self::Value, E> {
-                let trimmed = value.trim();
-                let number_part = trimmed
-                    .len()
-                    .checked_sub(2)
-                    .filter(|&idx| {
-                        trimmed.is_char_boundary(idx) && trimmed[idx..].eq_ignore_ascii_case("px")
-                    })
-                    .map_or(trimmed, |idx| trimmed[..idx].trim());
-                let parsed: f64 = number_part.parse().map_err(|_| {
-                    E::custom(format!(
-                        "invalid font size {value:?}; expected e.g. \"13px\" or 13"
-                    ))
-                })?;
-                if !parsed.is_finite() {
-                    return Err(E::custom("font size must be a finite number"));
-                }
-                Ok(FontSize(parsed))
-            }
-        }
-
-        deserializer.deserialize_any(FontSizeVisitor)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct FontConfig {
     pub enabled: bool,
     pub family: String,
     #[serde(deserialize_with = "deserialize_optional_string")]
     pub mono_family: Option<String>,
-    pub size: FontSize,
 }
 
 impl Default for FontConfig {
@@ -289,7 +195,6 @@ impl Default for FontConfig {
             enabled: true,
             family: DEFAULT_FONT_FAMILY.to_string(),
             mono_family: Some(DEFAULT_MONO_FONT_FAMILY.to_string()),
-            size: FontSize::default(),
         }
     }
 }
@@ -317,11 +222,6 @@ impl FontConfig {
         {
             validate_font_family("mono_family", mono)?;
         }
-        let px = self.size.px();
-        ensure!(
-            px.is_finite() && (MIN_FONT_SIZE_PX..=MAX_FONT_SIZE_PX).contains(&px),
-            "Font `size` must be between {MIN_FONT_SIZE_PX}px and {MAX_FONT_SIZE_PX}px."
-        );
         Ok(())
     }
 }
@@ -604,8 +504,6 @@ mod tests {
             "HYTangMeiRen, HYTangMeiRen 55W"
         );
         assert_eq!(parsed.font.effective_mono_family(), "IntelHY");
-        assert_eq!(parsed.font.size.px(), 13.0);
-        assert_eq!(parsed.font.size.format_px(), "13px");
         assert_eq!(parsed.deploy.mode, DeployMode::Copy);
         assert!(!parsed.deploy.prune);
 
@@ -778,50 +676,28 @@ server = "http://user:secret@invalid host"
     }
 
     #[test]
-    fn font_config_parses_sizes_mono_family_and_disabled() {
-        for (input, expected_px, expected_fmt) in [
-            ("size = \"13px\"", 13.0, "13px"),
-            ("size = \"13.5PX\"", 13.5, "13.5px"),
-            ("size = \" 14 \"", 14.0, "14px"),
-            ("size = 15", 15.0, "15px"),
-            ("size = 12.5", 12.5, "12.5px"),
-            ("size = 8", 8.0, "8px"),
-            ("size = \"48px\"", 48.0, "48px"),
-        ] {
-            let cfg = Config::parse(&format!("[font]\n{input}\n")).unwrap();
-            assert_eq!(cfg.font.size.px(), expected_px, "input={input}");
-            assert_eq!(cfg.font.size.format_px(), expected_fmt, "input={input}");
-        }
-
+    fn font_config_parses_mono_family_and_disabled() {
         let inherited =
             Config::parse("[font]\nfamily = \"Fira Code\"\nmono_family = \"  \"\n").unwrap();
         assert_eq!(inherited.font.mono_family, None);
         assert_eq!(inherited.font.effective_family(), "Fira Code");
         assert_eq!(inherited.font.effective_mono_family(), "Fira Code");
 
-        let overridden = Config::parse(
-            "[font]\nfamily = \"Inter\"\nmono_family = \"JetBrains Mono\"\nsize = 14\n",
-        )
-        .unwrap();
+        let overridden =
+            Config::parse("[font]\nfamily = \"Inter\"\nmono_family = \"JetBrains Mono\"\n")
+                .unwrap();
         assert_eq!(overridden.font.effective_family(), "Inter");
         assert_eq!(overridden.font.effective_mono_family(), "JetBrains Mono");
-        assert_eq!(overridden.font.size.format_scale(), "1");
 
-        let disabled =
-            Config::parse("[font]\nenabled = false\nfamily = \"bad; { }\"\nsize = 999\n").unwrap();
+        let disabled = Config::parse("[font]\nenabled = false\nfamily = \"bad; { }\"\n").unwrap();
         assert!(!disabled.font.enabled);
     }
 
     #[test]
-    fn font_config_rejects_invalid_sizes_and_css_breaking_families() {
+    fn font_config_rejects_removed_size_and_css_breaking_families() {
         for bad in [
-            "[font]\nsize = 7.9\n",
-            "[font]\nsize = 48.1\n",
-            "[font]\nsize = \"0px\"\n",
-            "[font]\nsize = \"13em\"\n",
-            "[font]\nsize = \"abc\"\n",
-            "[font]\nsize = nan\n",
-            "[font]\nsize = inf\n",
+            "[font]\nsize = \"13px\"\n",
+            "[font]\nsize = 14\n",
             "[font]\nfamily = \"\"\n",
             "[font]\nfamily = \"   \"\n",
             "[font]\nfamily = \" , \"\n",

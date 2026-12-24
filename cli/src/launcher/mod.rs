@@ -98,12 +98,10 @@ pub fn launch(config_path: Option<PathBuf>, dry_run: bool) -> Result<()> {
     } else {
         let family = font.effective_family();
         let mono = font.effective_mono_family();
-        let size = font.size.format_px();
-        let scale = font.size.format_scale();
         if mono != family {
-            println!("Font: {family} / {size} (scale {scale}) (mono: {mono})");
+            println!("Font: {family} (mono: {mono})");
         } else {
-            println!("Font: {family} / {size} (scale {scale})");
+            println!("Font: {family}");
         }
     }
 

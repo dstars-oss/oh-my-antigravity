@@ -140,7 +140,7 @@ cargo build --manifest-path cli/Cargo.toml --release --locked
 | :--- | :--- |
 | `[antigravity]` | 自定义 `Antigravity.exe` 路径（`exe`） |
 | `[proxy]` | 进程级代理开关（`enabled`）、地址（`server`）、绕过列表（`no_proxy`）、环境变量注入与 `language_server.exe` 校验 |
-| `[font]` | Electron Inspector 一次性注入 UI 字体（`family`）、等宽字体（`mono_family`）与基础字号（`size`） |
+| `[font]` | Electron Inspector 一次性注入 UI 字体（`family`）与等宽字体（`mono_family`） |
 | `[deploy]` | 仓库源路径（`source`）、默认模式（`mode = "copy" \| "link"`）、目标目录（`skills_dir` / `plugins_dir`）、白名单/黑名单（`include_*` / `exclude_*`）与自动裁剪（`prune`） |
 
 ## 命令行参考

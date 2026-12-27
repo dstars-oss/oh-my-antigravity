@@ -44,6 +44,7 @@ oh-my-antigravity/
 | 目录 | 名称 | 组件 | 说明 |
 | :--- | :--- | :--- | :--- |
 | [plugins/doc-craft](plugins/doc-craft/README.md) | `doc-craft` | Skills: `doc-architect`, `doc-coauthoring`, `doc-audit`, `doc-to-deck`<br>Agents: `doc-fresh-reader`, `doc-exec-reviewer`<br>Rules: `rules/AGENTS.md` | 文档与演示汇报全链路插件：四层叙事骨架设计、三阶段文档共创、存量草稿金字塔审计重构、时间控页的逐页演讲脚本转译 |
+| [plugins/personal-prefs](plugins/personal-prefs/README.md) | `personal-prefs` | Rules: `rules/AGENTS.md` | 个人沟通与日常协作偏好：翻译底层标识符、保留关键专有名词与扫读优先排版 |
 
 ## 环境要求
 

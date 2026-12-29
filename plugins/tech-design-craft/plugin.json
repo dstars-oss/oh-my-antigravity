@@ -1,0 +1,12 @@
+{
+  "name": "tech-design-craft",
+  "displayName": "Tech Design Craft",
+  "version": "1.0.0",
+  "description": "Structured technical requirement design & architecture derivation suite: 4-stage interactive scoping, dual-tree scenario decomposition (When/Do What/How To), cross-stage characteristic-to-unit derivation with iterative patching, and zero-dependency rich-text Excel workbook delivery.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "帮我用四阶段方法论梳理一个复杂技术课题的需求设计，先对齐命题和约束",
+    "把现有攻防或业务场景拆成三级场景树，逐项评估大白话思路、难度与实案举证",
+    "从场景拆解中提炼跨阶段业务共性特征，横向推导出高内聚逻辑单元并生成三表 Excel"
+  ]
+}

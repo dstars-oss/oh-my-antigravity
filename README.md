@@ -13,11 +13,16 @@
 oh-my-antigravity/
 ├── skills/                     # 独立 Skills 资产（每个子目录包含 SKILL.md，当前预留）
 ├── plugins/                    # Plugins 资产包（每个子目录包含 plugin.json）
-│   └── doc-craft/              # 结构化文档与演示汇报插件包（含 4 个 Skills + 2 个 Subagents + 极简 Rules）
+│   ├── doc-craft/              # 结构化文档与演示汇报插件包（4 Skills + 2 Subagents + Rules）
+│   │   ├── plugin.json
+│   │   ├── rules/AGENTS.md
+│   │   ├── agents/             # doc-fresh-reader / doc-exec-reviewer
+│   │   └── skills/             # doc-architect / doc-coauthoring / doc-audit / doc-to-deck
+│   ├── personal-prefs/         # 个人沟通与表达偏好插件包（Rules）
+│   └── tech-design-craft/      # 技术需求设计与架构推导插件包（2 Skills + Rules）
 │       ├── plugin.json
 │       ├── rules/AGENTS.md
-│       ├── agents/             # doc-fresh-reader / doc-exec-reviewer
-│       └── skills/             # doc-architect / doc-coauthoring / doc-audit / doc-to-deck
+│       └── skills/             # tech-req-design / design-sheet-renderer
 ├── cli/                        # Rust CLI 与 Windows 启动器
 │   ├── Cargo.toml
 │   ├── src/
@@ -45,6 +50,7 @@ oh-my-antigravity/
 | :--- | :--- | :--- | :--- |
 | [plugins/doc-craft](plugins/doc-craft/README.md) | `doc-craft` | Skills: `doc-architect`, `doc-coauthoring`, `doc-audit`, `doc-to-deck`<br>Agents: `doc-fresh-reader`, `doc-exec-reviewer`<br>Rules: `rules/AGENTS.md` | 文档与演示汇报全链路插件：四层叙事骨架设计、三阶段文档共创、存量草稿金字塔审计重构、时间控页的逐页演讲脚本转译 |
 | [plugins/personal-prefs](plugins/personal-prefs/README.md) | `personal-prefs` | Rules: `rules/AGENTS.md` | 个人沟通与日常协作偏好：翻译底层标识符、保留关键专有名词与扫读优先排版 |
+| [plugins/tech-design-craft](plugins/tech-design-craft/README.md) | `tech-design-craft` | Skills: `tech-req-design`, `design-sheet-renderer`<br>Rules: `rules/AGENTS.md` | 技术需求设计与架构推导插件：四阶段交互门控、双树三级场景拆解、跨阶段业务共性单表横向推导（首建/打补丁/加约束）与零依赖富文本 Excel 交付 |
 
 ## 环境要求
 
